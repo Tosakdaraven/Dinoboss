@@ -1,0 +1,37 @@
+DINO BOSS - TIRANO DE PEDRA (Minecraft 1.20.1 Forge)
+=====================================================
+
+Boss dinossauro gigante estilo soulslike, 2500 de vida, barra de boss.
+Nao precisa de nenhuma outra lib: sem GeckoLib, sem Epic Fight,
+sem Player Animator. So Forge 1.20.1.
+
+COMO GERAR O JAR NO GITHUB
+1. Envie TODO o conteudo deste zip para a raiz do repositorio
+   (build.gradle, settings.gradle, gradle.properties, gradlew,
+   pasta gradle, pasta src...). Sem pasta por cima.
+2. Crie o arquivo .github/workflows/build.yml pelo site do GitHub
+   colando o conteudo de WORKFLOW-build.yml.txt
+   (ou continue usando seu workflow atual, se ele ja compila
+   projeto na raiz e pega o jar em build/libs).
+3. O jar gerado: dinoboss-1.20.1-1.0.0.jar
+   Apague o jar antigo do mesmo mod da pasta mods antes de testar.
+
+COMO INVOCAR
+- Ovo gerador no criativo (aba Ovos Geradores):
+  "Ovo Gerador de Tirano de Pedra"
+- Ou comando: /summon dinoboss:tirano_de_pedra
+
+ATAQUES (todos com telegraph/preparacao e recuperacao, sem destruir blocos)
+- Mordida: avanco de cabeca com a boca aberta, dano alto.
+- Rabada: gira 360 graus com a cauda, empurrao forte.
+- Salto com impacto: pula no alvo e pousa gerando onda de impacto
+  em anel que se expande (pular na hora certa esquiva do anel).
+- Rugido: empurra, deixa lento e fraco quem estiver perto.
+- Investida: raspa a pata no chao, corre em linha reta;
+  se bater na parede fica ATORDOADO e toma 50% a mais de dano.
+- Pisao: levanta a perna e esmaga quem estiver embaixo.
+- Fase 2 (abaixo de 50% de vida): rugido de transicao, olhos e boca
+  brilham mais, fica mais rapido, agressivo e bate mais forte.
+
+Drops: sucata de netherite, blocos de diamante, maca dourada encantada
+e 500 de experiencia.
