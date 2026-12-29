@@ -17,4 +17,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: dinoboss-jar
-          path: build/libs/dinoboss-1.20.1-1.1.0.jar
+          path: build/libs/dinoboss-1.20.1-1.2.0.jar
