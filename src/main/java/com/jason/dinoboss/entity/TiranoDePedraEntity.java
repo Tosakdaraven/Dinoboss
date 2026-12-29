@@ -24,7 +24,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
-import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.monster.Monster;
@@ -90,8 +89,11 @@ public class TiranoDePedraEntity extends Monster {
     private BlockPos arenaHome;
     private boolean introRoared;
     private int repathTicks;
-    private int strafeDir = 1;
-    private int strafeTicks;
+    private int repositionDir = 1;
+    private int repositionTicks;
+    private Vec3 repositionGoal;
+    private Vec3 stuckCheckPos;
+    private int stuckCheckTicks;
 
     public TiranoDePedraEntity(EntityType<? extends Monster> type, Level level) {
         super(type, level);
@@ -115,7 +117,8 @@ public class TiranoDePedraEntity extends Monster {
     @Override
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
-        this.goalSelector.addGoal(7, new WaterAvoidingRandomStrollGoal(this, 0.55D));
+        // Sem passeio aleatorio: quem manda no movimento e a maquina de
+        // estados do boss (o stroll competia e fazia ele andar de lado)
         this.targetSelector.addGoal(1, new HurtByTargetGoal(this));
         this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
     }
@@ -282,10 +285,16 @@ public class TiranoDePedraEntity extends Monster {
             float turn = Mth.clamp(delta * 0.55F, -maxTurn, maxTurn);
             this.setYRot(prevYaw + turn);
         }
-        // Corpo acompanha a cabeca com um atrasinho suave
+        // Corpo acompanha a direcao do movimento com um atrasinho suave.
+        // A cabeca NAO e forcada a seguir o corpo no idle: quem manda nela
+        // e o LookControl (olha para o player enquanto o corpo anda na
+        // direcao certa). Forcar cabeca=corpo + empurrar de lado era o que
+        // fazia ele "andar de lado" bugado na v1.4.0.
         float bodyDelta = Mth.wrapDegrees(this.getYRot() - this.yBodyRot);
         this.yBodyRot += Mth.clamp(bodyDelta * 0.55F, -maxTurn, maxTurn);
-        this.yHeadRot = this.getYRot();
+        if (getAttackState() != STATE_IDLE) {
+            this.yHeadRot = this.getYRot();
+        }
 
         if (this.cooldown > 0) this.cooldown--;
         if (this.roarCooldown > 0) this.roarCooldown--;
@@ -375,6 +384,32 @@ public class TiranoDePedraEntity extends Monster {
         return Math.abs(Mth.wrapDegrees((float) (targetYaw - this.getYRot())));
     }
 
+
+    /**
+     * Ponto em volta do alvo, a "radius" blocos, girado "angleOffset"
+     * radianos a partir do lado onde o boss esta. Usado para perseguir,
+     * pressionar e reposicionar sempre ANDANDO (pathfinding), nunca
+     * deslizando de lado. O ponto e limitado para dentro da arena com
+     * folga para o tamanho dele, entao ele nao tenta se enfiar na parede
+     * quando o player esta colado nela.
+     */
+    private Vec3 ringPoint(LivingEntity target, double radius, double angleOffset) {
+        double base = Math.atan2(this.getZ() - target.getZ(),
+                this.getX() - target.getX());
+        double a = base + angleOffset;
+        double gx = target.getX() + Math.cos(a) * radius;
+        double gz = target.getZ() + Math.sin(a) * radius;
+        if (this.arenaBoss && this.arenaHome != null) {
+            double cx = this.arenaHome.getX() + 0.5D;
+            double cz = this.arenaHome.getZ() + 0.5D;
+            // Arena 45x45: parede em +-22; centro dele no maximo em +-19
+            // (largura 2,45 + folga), sem encostar/bugar na parede
+            gx = Mth.clamp(gx, cx - 19.0D, cx + 19.0D);
+            gz = Mth.clamp(gz, cz - 19.0D, cz + 19.0D);
+        }
+        return new Vec3(gx, target.getY(), gz);
+    }
+
     private void tickIdle() {
         LivingEntity target = target();
         if (target == null) {
@@ -398,52 +433,95 @@ public class TiranoDePedraEntity extends Monster {
         double angle = angleToTarget(target);
         this.getLookControl().setLookAt(target, 22.0F, 22.0F);
         if (this.repathTicks > 0) this.repathTicks--;
-        if (this.strafeTicks > 0) this.strafeTicks--;
+        if (this.repositionTicks > 0) this.repositionTicks--;
 
-        // PERSEGUICAO DE VERDADE (v1.4.0): ele nunca fica parado olhando.
-        // Longe: corre atras. Perto e esperando o proximo golpe: circula
-        // o player mantendo a distancia de ataque, reposicionando sempre.
+        // PERSEGUICAO DE VERDADE, sem andar de lado (v1.4.1): todo
+        // deslocamento vai pelo pathfinding, entao o corpo sempre vira
+        // para onde ele esta andando e a animacao de passada alinha com
+        // o movimento real. Nada de empurrar o corpo de lado na mao
+        // (era isso que bugava na parede e andava de lado na v1.4.0).
         boolean enraged = this.isEnraged();
-        if (dist > 4.6D) {
-            // Corre atras do player (mais rapido quanto mais longe)
+        if (dist > 5.2D) {
+            // Longe: corre atras do player (mais rapido quanto mais longe)
             double speed = dist > 12.0D ? 1.85D : (dist > 7.0D ? 1.55D : 1.30D);
             if (enraged) speed *= 1.15D;
-            // Recalcula a rota a cada 5 ticks (chamar toda hora travava
-            // o pathfinding e ele andava aos trancos/parado)
+            this.repositionGoal = null;
             if (this.repathTicks <= 0 || this.getNavigation().isDone()) {
-                this.getNavigation().moveTo(target, speed);
+                boolean ok = this.getNavigation().moveTo(target, speed);
+                if (!ok) {
+                    // Player colado na parede/canto: o caminho direto nao
+                    // cabe para o tamanho dele. Vai ate um ponto livre na
+                    // frente do player, sem se enfiar na parede.
+                    Vec3 goal = ringPoint(target, 4.8D, 0.0D);
+                    this.getNavigation().moveTo(goal.x, target.getY(), goal.z, speed);
+                }
                 this.repathTicks = 5;
             } else {
                 this.getNavigation().setSpeedModifier(speed);
             }
         } else if (this.cooldown > 0 || angle > 55) {
-            // Perto, entre golpes ou com o player nas costas: circula
-            // andando de lado em volta dele, sem parar
-            if (this.strafeTicks <= 0) {
-                this.strafeDir = this.random.nextBoolean() ? 1 : -1;
-                this.strafeTicks = 26 + this.random.nextInt(24);
+            // Perto, entre golpes ou com o player nas costas: reposiciona
+            // ANDANDO normalmente ate outro ponto em volta do player
+            // (corpo virado para onde anda, cabeca olhando para ele)
+            if (this.repositionGoal == null || this.repositionTicks <= 0
+                    || this.getNavigation().isDone()) {
+                if (this.repositionTicks <= 0) {
+                    this.repositionDir = this.random.nextBoolean() ? 1 : -1;
+                    this.repositionTicks = 30 + this.random.nextInt(20);
+                }
+                this.repositionGoal = ringPoint(target, 4.6D,
+                        this.repositionDir * 1.05D);
             }
-            Vec3 to = target.position().subtract(this.position());
-            double d = Math.max(0.5D, to.horizontalDistance());
-            Vec3 forward = new Vec3(to.x / d, 0, to.z / d);
-            Vec3 side = new Vec3(-forward.z * this.strafeDir, 0,
-                    forward.x * this.strafeDir);
-            // Mantem ~3.6 blocos: aproxima se longe, recua se colado
-            double radial = Mth.clamp((dist - 3.6D) * 0.35D, -0.35D, 0.55D);
-            double strafeSpeed = enraged ? 0.30D : 0.24D;
-            if (this.onGround()) {
-                this.setDeltaMovement(
-                        side.x * strafeSpeed + forward.x * radial * 0.4D,
-                        this.getDeltaMovement().y,
-                        side.z * strafeSpeed + forward.z * radial * 0.4D);
-            }
-            this.getNavigation().stop();
-        } else {
-            // Na distancia de ataque e pronto: avanca devagar pressionando
             if (this.repathTicks <= 0 || this.getNavigation().isDone()) {
-                this.getNavigation().moveTo(target, 1.05D);
+                double speed = enraged ? 1.45D : 1.25D;
+                boolean ok = this.getNavigation().moveTo(
+                        this.repositionGoal.x, target.getY(),
+                        this.repositionGoal.z, speed);
+                if (!ok) {
+                    // Ponto escolhido sem caminho (parede): tenta o outro lado
+                    this.repositionDir = -this.repositionDir;
+                    this.repositionGoal = ringPoint(target, 4.6D,
+                            this.repositionDir * 1.05D);
+                    this.getNavigation().moveTo(this.repositionGoal.x,
+                            target.getY(), this.repositionGoal.z, speed);
+                }
                 this.repathTicks = 6;
             }
+        } else {
+            // Na distancia de ataque e pronto: avanca pressionando,
+            // parando a uma distancia justa (sem empurrar o player)
+            this.repositionGoal = null;
+            if (this.repathTicks <= 0 || this.getNavigation().isDone()) {
+                Vec3 goal = ringPoint(target, 3.4D, 0.0D);
+                this.getNavigation().moveTo(goal.x, target.getY(), goal.z, 1.10D);
+                this.repathTicks = 6;
+            }
+        }
+
+        // Anti-travamento: querendo andar mas sem sair do lugar (preso
+        // em parede/canto), abandona a rota e reposiciona para o lado
+        if (dist > 4.0D && this.onGround()) {
+            if (this.stuckCheckPos == null || this.stuckCheckTicks <= 0) {
+                if (this.stuckCheckPos != null
+                        && this.position().distanceTo(this.stuckCheckPos) < 0.35D
+                        && !this.getNavigation().isDone()) {
+                    this.getNavigation().stop();
+                    this.repositionDir = -this.repositionDir;
+                    this.repositionGoal = ringPoint(target, 5.2D,
+                            this.repositionDir * 1.5D);
+                    this.repositionTicks = 30;
+                    this.getNavigation().moveTo(this.repositionGoal.x,
+                            target.getY(), this.repositionGoal.z, 1.35D);
+                    this.repathTicks = 8;
+                }
+                this.stuckCheckPos = this.position();
+                this.stuckCheckTicks = 20;
+            } else {
+                this.stuckCheckTicks--;
+            }
+        } else {
+            this.stuckCheckPos = null;
+            this.stuckCheckTicks = 0;
         }
 
         if (this.cooldown > 0 || !this.onGround()) {
@@ -754,6 +832,7 @@ public class TiranoDePedraEntity extends Monster {
         float delta = Mth.wrapDegrees(desired - this.getYRot());
         // Proporcional: chega suave na mira, sem tranco
         this.setYRot(this.getYRot() + Mth.clamp(delta * 0.45F, -maxDeg, maxDeg));
+        this.yHeadRot = this.getYRot();
     }
 
     /**
