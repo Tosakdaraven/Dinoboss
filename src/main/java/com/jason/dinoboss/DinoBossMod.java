@@ -71,8 +71,5 @@ public class DinoBossMod {
         if (event.getTabKey() == CreativeModeTabs.SPAWN_EGGS) {
             event.accept(TIRANO_SPAWN_EGG);
         }
-        if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
-            event.accept(ARENA_STONE);
-        }
     }
 }

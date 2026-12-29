@@ -89,6 +89,9 @@ public class TiranoDePedraEntity extends Monster {
     private boolean arenaBoss;
     private BlockPos arenaHome;
     private boolean introRoared;
+    private int repathTicks;
+    private int strafeDir = 1;
+    private int strafeTicks;
 
     public TiranoDePedraEntity(EntityType<? extends Monster> type, Level level) {
         super(type, level);
@@ -100,7 +103,7 @@ public class TiranoDePedraEntity extends Monster {
     public static AttributeSupplier.Builder createAttributes() {
         return Monster.createMonsterAttributes()
                 .add(Attributes.MAX_HEALTH, 2500.0D)
-                .add(Attributes.MOVEMENT_SPEED, 0.37D)
+                .add(Attributes.MOVEMENT_SPEED, 0.48D)
                 .add(Attributes.ATTACK_DAMAGE, 18.0D)
                 .add(Attributes.ATTACK_KNOCKBACK, 2.0D)
                 .add(Attributes.ARMOR, 12.0D)
@@ -316,7 +319,7 @@ public class TiranoDePedraEntity extends Monster {
         if (!this.phaseTwoTriggered && this.getHealth() <= this.getMaxHealth() * 0.5F && this.isAlive()) {
             this.phaseTwoTriggered = true;
             this.entityData.set(DATA_ENRAGED, true);
-            this.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.46D);
+            this.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.58D);
             startRoar(true);
             return;
         }
@@ -343,7 +346,7 @@ public class TiranoDePedraEntity extends Monster {
             tickStomp(t);
         } else if (state == STATE_STUNNED) {
             this.getNavigation().stop();
-            if (t >= 62) endAttack(12);
+            if (t >= 56) endAttack(8);
         } else {
             setState(STATE_IDLE);
         }
@@ -353,7 +356,7 @@ public class TiranoDePedraEntity extends Monster {
         setState(STATE_IDLE);
         // Delay de leitura CURTO entre golpes (v1.3.0: bem mais ativo,
         // sem deixar de ser soulslike)
-        int delay = cooldownTicks + 4 + this.random.nextInt(7);
+        int delay = cooldownTicks + 2 + this.random.nextInt(5);
         this.cooldown = this.isEnraged() ? (int) (delay * 0.55F) : delay;
     }
 
@@ -375,21 +378,73 @@ public class TiranoDePedraEntity extends Monster {
     private void tickIdle() {
         LivingEntity target = target();
         if (target == null) {
-            return;
+            // Boss da arena acordado nunca perde o player de vista:
+            // procura o jogador vivo mais perto e volta a cacar
+            if (this.arenaBoss) {
+                Player nearest = this.level().getNearestPlayer(
+                        this.getX(), this.getY(), this.getZ(), 56.0D,
+                        e -> e instanceof Player p && p.isAlive()
+                                && !p.isCreative() && !p.isSpectator());
+                if (nearest != null) {
+                    this.setTarget(nearest);
+                    target = nearest;
+                }
+            }
+            if (target == null) {
+                return;
+            }
         }
         double dist = this.distanceTo(target);
         double angle = angleToTarget(target);
+        this.getLookControl().setLookAt(target, 22.0F, 22.0F);
+        if (this.repathTicks > 0) this.repathTicks--;
+        if (this.strafeTicks > 0) this.strafeTicks--;
 
-        // Perseguicao: acelera/desacelera suave conforme o angulo (peso)
-        double speed = Mth.clamp(1.28D - angle / 120.0D, 0.45D, 1.25D);
-        if (dist > 3.1D) {
-            this.getNavigation().moveTo(target, speed);
-        } else {
+        // PERSEGUICAO DE VERDADE (v1.4.0): ele nunca fica parado olhando.
+        // Longe: corre atras. Perto e esperando o proximo golpe: circula
+        // o player mantendo a distancia de ataque, reposicionando sempre.
+        boolean enraged = this.isEnraged();
+        if (dist > 4.6D) {
+            // Corre atras do player (mais rapido quanto mais longe)
+            double speed = dist > 12.0D ? 1.85D : (dist > 7.0D ? 1.55D : 1.30D);
+            if (enraged) speed *= 1.15D;
+            // Recalcula a rota a cada 5 ticks (chamar toda hora travava
+            // o pathfinding e ele andava aos trancos/parado)
+            if (this.repathTicks <= 0 || this.getNavigation().isDone()) {
+                this.getNavigation().moveTo(target, speed);
+                this.repathTicks = 5;
+            } else {
+                this.getNavigation().setSpeedModifier(speed);
+            }
+        } else if (this.cooldown > 0 || angle > 55) {
+            // Perto, entre golpes ou com o player nas costas: circula
+            // andando de lado em volta dele, sem parar
+            if (this.strafeTicks <= 0) {
+                this.strafeDir = this.random.nextBoolean() ? 1 : -1;
+                this.strafeTicks = 26 + this.random.nextInt(24);
+            }
+            Vec3 to = target.position().subtract(this.position());
+            double d = Math.max(0.5D, to.horizontalDistance());
+            Vec3 forward = new Vec3(to.x / d, 0, to.z / d);
+            Vec3 side = new Vec3(-forward.z * this.strafeDir, 0,
+                    forward.x * this.strafeDir);
+            // Mantem ~3.6 blocos: aproxima se longe, recua se colado
+            double radial = Mth.clamp((dist - 3.6D) * 0.35D, -0.35D, 0.55D);
+            double strafeSpeed = enraged ? 0.30D : 0.24D;
+            if (this.onGround()) {
+                this.setDeltaMovement(
+                        side.x * strafeSpeed + forward.x * radial * 0.4D,
+                        this.getDeltaMovement().y,
+                        side.z * strafeSpeed + forward.z * radial * 0.4D);
+            }
             this.getNavigation().stop();
-            this.getLookControl().setLookAt(target, 14.0F, 14.0F);
+        } else {
+            // Na distancia de ataque e pronto: avanca devagar pressionando
+            if (this.repathTicks <= 0 || this.getNavigation().isDone()) {
+                this.getNavigation().moveTo(target, 1.05D);
+                this.repathTicks = 6;
+            }
         }
-        // Olha para o player o tempo todo durante a luta (foco total)
-        this.getLookControl().setLookAt(target, 16.0F, 16.0F);
 
         if (this.cooldown > 0 || !this.onGround()) {
             return;
@@ -412,6 +467,8 @@ public class TiranoDePedraEntity extends Monster {
             startLeap(target);
         } else if (dist < 9.0D && this.roarCooldown <= 0 && r < 0.14F) {
             startRoar(false);                  // rugido ocasional
+        } else if (dist >= 7.5D && angle < 45) {
+            startCharge();                     // fecha a distancia correndo
         } else if (dist < 7.5D && angle < 60) {
             startBite();                       // nunca fica so olhando
         }
@@ -445,7 +502,7 @@ public class TiranoDePedraEntity extends Monster {
                 }
             }
         }
-        if (t >= 44) endAttack(16);
+        if (t >= 38) endAttack(10);
     }
 
     // ----------------------------------------------------------------- rabada
@@ -486,7 +543,7 @@ public class TiranoDePedraEntity extends Monster {
                 }
             }
         }
-        if (t >= 56) endAttack(18);
+        if (t >= 50) endAttack(12);
     }
 
     // ------------------------------------------------------- salto + onda choque
@@ -572,7 +629,7 @@ public class TiranoDePedraEntity extends Monster {
                 }
             }
         }
-        if (t >= 44) endAttack(22);
+        if (t >= 38) endAttack(14);
     }
 
     // ----------------------------------------------------------------- rugido
@@ -602,7 +659,7 @@ public class TiranoDePedraEntity extends Monster {
                 spawnGroundDebris(server, 4.0D, 40);
             }
         }
-        if (t >= 48) endAttack(14);
+        if (t >= 42) endAttack(10);
     }
 
     // --------------------------------------------------------------- investida
@@ -653,7 +710,7 @@ public class TiranoDePedraEntity extends Monster {
             }
             return;
         }
-        if (t >= 68) endAttack(20);
+        if (t >= 60) endAttack(12);
     }
 
     // ------------------------------------------------------------------ pisao
@@ -685,7 +742,7 @@ public class TiranoDePedraEntity extends Monster {
                 }
             }
         }
-        if (t >= 40) endAttack(16);
+        if (t >= 34) endAttack(10);
     }
 
     // ---------------------------------------------------------------- helpers
@@ -808,6 +865,15 @@ public class TiranoDePedraEntity extends Monster {
                     }
                 }
             }
+        }
+        if (state == STATE_SLEEPING && this.random.nextFloat() < 0.10F) {
+            // Dormindo deitado: so um soprinho de fumaca do focinho,
+            // olhos fechados e sem chama ate o player entrar na arena
+            Vec3 lookS = Vec3.directionFromRotation(0, this.getYRot());
+            this.level().addParticle(ParticleTypes.SMOKE,
+                    this.getX() + lookS.x * 3.3D, this.getY() + 1.1D,
+                    this.getZ() + lookS.z * 3.3D,
+                    lookS.x * 0.03D, 0.04D, lookS.z * 0.03D);
         }
         if (this.isEnraged() && this.random.nextFloat() < 0.35F) {
             Vec3 look = Vec3.directionFromRotation(0, this.getYRot());
@@ -1014,7 +1080,7 @@ public class TiranoDePedraEntity extends Monster {
         this.setNoAi(true);
         this.setInvulnerable(false);
         this.bossBar.removeAllPlayers();
-        this.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.37D);
+        this.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.48D);
         if (this.arenaHome != null) {
             this.teleportTo(this.arenaHome.getX() + 0.5D, this.arenaHome.getY(),
                     this.arenaHome.getZ() + 0.5D);

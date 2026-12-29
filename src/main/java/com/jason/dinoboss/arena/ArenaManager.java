@@ -18,6 +18,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.server.ServerStartedEvent;
 import net.minecraft.world.phys.AABB;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -34,11 +37,14 @@ import java.util.UUID;
  * cutscene mostra ele se levantando e rugindo, a entrada fecha com um
  * portao de pedra e ninguem sai ate matar o boss ou morrer.
  *
- * Como aparece: item "Pedra da Arena do Tirano" (criativo ou receita).
- * Usar o item constroi a arena na frente do player, com a entrada
- * virada para ele. So existe UMA arena por mundo. Usar o item de novo
- * dentro da arena durante a luta = desistir e sair (emergencia), e o
- * boss volta a dormir para tentar de novo.
+ * Como aparece (v1.4.0): a arena NASCE COM O MUNDO. Na primeira vez
+ * que o servidor abre o mundo (mundo novo = na criacao; mundo antigo
+ * sem arena = na primeira abertura com esta versao), ela e gerada
+ * sozinha a uma distancia razoavel do spawn, com a entrada virada
+ * para o spawn e o boss dormindo deitado no centro. So existe UMA
+ * arena por mundo e nunca gera duplicado (estado salvo no mundo).
+ * O item "Pedra da Arena do Tirano" nao gera mais nada: ele ficou
+ * so como emergencia para desistir e sair no meio da luta.
  */
 @Mod.EventBusSubscriber(modid = DinoBossMod.MODID)
 public class ArenaManager {
@@ -52,36 +58,105 @@ public class ArenaManager {
     private static int tickCounter;
 
     // ------------------------------------------------------------- construcao
-    /** Constroi a arena na frente do player. Retorna false se ja existe uma. */
-    public static boolean buildArena(ServerPlayer player) {
-        ServerLevel level = player.serverLevel();
-        ArenaData data = ArenaData.get(level.getServer());
+    /**
+     * O mundo abriu: se ainda nao existe arena, ela nasce agora.
+     * Mundo novo: nasce na criacao. Mundo antigo sem arena: nasce na
+     * primeira abertura com a v1.4.0. Nunca gera duplicado.
+     */
+    @SubscribeEvent
+    public static void onServerStarted(ServerStartedEvent event) {
+        MinecraftServer server = event.getServer();
+        ArenaData data = ArenaData.get(server);
         if (data.state != ArenaData.STATE_NONE) {
-            player.sendSystemMessage(Component.literal(
-                    "Ja existe uma arena do Tirano de Pedra neste mundo em "
-                            + data.center.getX() + ", " + data.center.getY() + ", "
-                            + data.center.getZ() + " (" + data.dimension + ")."));
-            return false;
+            return; // ja existe (ou ja foi derrotado): nao gera de novo
         }
-        Direction facing = player.getDirection();
-        BlockPos center = player.blockPosition().relative(facing, HALF + 6);
-        center = new BlockPos(center.getX(), player.blockPosition().getY() - 1, center.getZ());
-        // Entrada fica do lado de onde o player veio (lado oposto ao olhar)
-        int gateSide = sideOf(facing.getOpposite());
+        generateArena(server, data);
+    }
 
-        buildStructure(level, center, gateSide);
+    /** Avisa quem entra no mundo onde fica a arena (uma vez por login). */
+    @SubscribeEvent
+    public static void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        ArenaData data = ArenaData.get(player.server);
+        if (data.state == ArenaData.STATE_WAITING) {
+            player.sendSystemMessage(Component.literal(
+                    "O Tirano de Pedra dorme na arena em "
+                            + data.center.getX() + ", " + data.center.getZ()
+                            + ". Use /locate dinoboss para encontrar o caminho."));
+        }
+    }
+
+    /**
+     * Gera a arena uma unica vez: procura um terreno plano o bastante
+     * a ~220 blocos do spawn (perto o bastante para achar, longe o
+     * bastante para nao nascer em cima dela), entrada virada para o
+     * spawn, boss dormindo deitado no centro.
+     */
+    private static void generateArena(MinecraftServer server, ArenaData data) {
+        ServerLevel level = server.overworld();
+        BlockPos spawn = level.getSharedSpawnPos();
+
+        // Direcao inicial sorteada pela seed do mundo; testa 8 rumos e
+        // fica com o terreno mais plano e seco (sem gerar chunks para
+        // medir: usa a altura base do gerador, como as estruturas)
+        long seed = level.getSeed();
+        int startDir = (int) Math.floorMod(seed, 8);
+        BlockPos bestCenter = null;
+        int bestScore = Integer.MAX_VALUE;
+        for (int i = 0; i < 8; i++) {
+            double ang = Math.toRadians(((startDir + i) % 8) * 45.0D);
+            int cx = spawn.getX() + (int) Math.round(Math.sin(ang) * 220.0D);
+            int cz = spawn.getZ() + (int) Math.round(Math.cos(ang) * 220.0D);
+            int[] heights = new int[5];
+            heights[0] = baseHeight(level, cx, cz);
+            heights[1] = baseHeight(level, cx - HALF, cz - HALF);
+            heights[2] = baseHeight(level, cx + HALF, cz - HALF);
+            heights[3] = baseHeight(level, cx - HALF, cz + HALF);
+            heights[4] = baseHeight(level, cx + HALF, cz + HALF);
+            int min = Integer.MAX_VALUE, max = Integer.MIN_VALUE, sum = 0;
+            for (int h : heights) {
+                min = Math.min(min, h);
+                max = Math.max(max, h);
+                sum += h;
+            }
+            int avg = sum / heights.length;
+            int score = (max - min) * 4;
+            if (min <= level.getSeaLevel() - 2) score += 200; // evita oceano/lago
+            if (avg > level.getSeaLevel() + 55) score += 120; // evita topo de montanha
+            if (score < bestScore) {
+                bestScore = score;
+                bestCenter = new BlockPos(cx, avg - 1, cz);
+            }
+            if (bestScore <= 24) break; // terreno bom o bastante
+        }
+        if (bestCenter == null) return;
+
+        // Entrada virada para o spawn
+        int dx = spawn.getX() - bestCenter.getX();
+        int dz = spawn.getZ() - bestCenter.getZ();
+        int gateSide = Math.abs(dx) > Math.abs(dz)
+                ? (dx < 0 ? 2 : 3) : (dz < 0 ? 0 : 1);
+
+        buildStructure(level, bestCenter, gateSide);
 
         data.state = ArenaData.STATE_WAITING;
-        data.center = center;
+        data.center = bestCenter;
         data.dimension = level.dimension().location().toString();
         data.gateSide = gateSide;
-        TiranoDePedraEntity boss = spawnSleepingBoss(level, center, gateSide);
+        TiranoDePedraEntity boss = spawnSleepingBoss(level, bestCenter, gateSide);
         data.bossUuid = boss != null ? boss.getUUID().toString() : "";
         data.setDirty();
-        player.sendSystemMessage(Component.literal(
-                "A arena do Tirano de Pedra surgiu a sua frente. "
-                        + "Entre pela unica entrada... e boa sorte."));
-        return true;
+        server.getPlayerList().broadcastSystemMessage(Component.literal(
+                "A arena do Tirano de Pedra surgiu neste mundo em "
+                        + bestCenter.getX() + ", " + bestCenter.getZ()
+                        + ". Ele dorme la dentro... use /locate dinoboss."), false);
+    }
+
+    /** Altura do terreno sem gerar o chunk (altura base do gerador). */
+    private static int baseHeight(ServerLevel level, int x, int z) {
+        return level.getChunkSource().getGenerator().getBaseHeight(
+                x, z, Heightmap.Types.WORLD_SURFACE_WG,
+                level, level.getChunkSource().randomState());
     }
 
     private static int sideOf(Direction dir) {
@@ -103,7 +178,7 @@ public class ArenaManager {
     }
 
     private static void buildStructure(ServerLevel level, BlockPos center, int gateSide) {
-        int flags = Block.UPDATE_ALL;
+        int flags = Block.UPDATE_CLIENTS;
         for (int dx = -HALF; dx <= HALF; dx++) {
             for (int dz = -HALF; dz <= HALF; dz++) {
                 int dist = Math.max(Math.abs(dx), Math.abs(dz));
@@ -122,8 +197,13 @@ public class ArenaManager {
                     floorState = Blocks.COBBLED_DEEPSLATE.defaultBlockState();
                 }
                 level.setBlock(floor, floorState, flags);
-                // Fundacao para nao cair em buraco
-                level.setBlock(floor.below(), Blocks.DEEPSLATE.defaultBlockState(), flags);
+                // Fundacao: no perimetro desce bem fundo para a arena
+                // nao flutuar em encosta; dentro, so uma camada
+                int foundation = dist >= HALF - 1 ? 9 : 1;
+                for (int fy = 1; fy <= foundation; fy++) {
+                    level.setBlock(floor.below(fy),
+                            Blocks.DEEPSLATE.defaultBlockState(), flags);
+                }
 
                 boolean perimeter = dist == HALF;
                 for (int dy = 1; dy <= WALL_HEIGHT + 3; dy++) {
@@ -166,6 +246,10 @@ public class ArenaManager {
                 BlockPos p = gateCenter.relative(gateDir, d)
                         .relative(gateDir.getClockWise(), w);
                 level.setBlock(p, Blocks.POLISHED_DEEPSLATE.defaultBlockState(), flags);
+                for (int fy = 1; fy <= 6; fy++) {
+                    level.setBlock(p.below(fy),
+                            Blocks.DEEPSLATE.defaultBlockState(), flags);
+                }
                 for (int dy = 1; dy <= 4; dy++) {
                     level.setBlock(p.above(dy), Blocks.AIR.defaultBlockState(), flags);
                 }

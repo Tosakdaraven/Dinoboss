@@ -1,4 +1,4 @@
-DINO BOSS - TIRANO DE PEDRA v1.3.0 (Minecraft 1.20.1 Forge)
+DINO BOSS - TIRANO DE PEDRA v1.4.0 (Minecraft 1.20.1 Forge)
 ============================================================
 
 Boss dinossauro gigante estilo soulslike, 2500 de vida, barra de boss.
@@ -13,48 +13,45 @@ COMO GERAR O JAR NO GITHUB
    colando o conteudo de WORKFLOW-build.yml.txt
    (ou continue usando seu workflow atual, se ele ja compila
    projeto na raiz e pega o jar em build/libs).
-3. O jar gerado: dinoboss-1.20.1-1.3.0.jar
-   Apague o jar antigo (1.2.0) da pasta mods antes de testar.
+3. O jar gerado: dinoboss-1.20.1-1.4.0.jar
+   Apague o jar antigo (1.3.1) da pasta mods antes de testar.
 
-A ARENA DO BOSS (novo na v1.3.0)
-- Ele aparece UMA vez no mundo, numa arena de 45x45 blocos de pedra
-  escura, paredes altas e UMA unica entrada.
-- Para a arena surgir: use o item "Pedra da Arena do Tirano"
-  (aba Ferramentas do criativo, ou receita: 8 tijolos de ardosiabissal
-  em volta de 1 lingote de netherite). A arena e construida na sua
-  frente, com a entrada virada para voce, e o boss dormindo no centro.
-  So existe uma arena por mundo; usar o item de novo mostra onde ela fica.
-- Ao entrar na arena: cutscene dele se levantando e rugindo para voce,
-  o portao de pedra fecha a entrada e ninguem sai ate matar o boss
-  ou morrer (pular a parede/perola/elytra puxa de volta para dentro).
+A ARENA NASCE COM O MUNDO (novo na v1.4.0)
+- Nao precisa mais de item para gerar a arena: ela e gerada sozinha
+  na primeira vez que o mundo abre (mundo novo = na criacao; mundo
+  antigo sem arena = na primeira abertura com a v1.4.0).
+- Ela surge a cerca de 220 blocos do spawn, em terreno plano o
+  bastante (evita oceano e topo de montanha), com a unica entrada
+  virada para o spawn e o boss DORMINDO DEITADO no centro, olhos
+  fechados e sem chama, ate o player entrar na arena.
+- So existe UMA arena por mundo e ela nunca gera duplicado.
+- Para achar: /locate dinoboss mostra coordenadas, distancia e
+  direcao. Ao entrar no mundo, um aviso no chat mostra onde fica.
+- Ao entrar na arena: cutscene dele se levantando e rugindo para
+  voce, o portao de pedra fecha a entrada e ninguem sai ate matar
+  o boss ou morrer (pular a parede/perola/elytra puxa de volta).
 - Se voce morrer, a entrada abre e ele volta a dormir zerado para
   tentar de novo. Se matar, a entrada abre e ele nao volta mais.
-- Emergencia/desistir: usar a Pedra da Arena dentro da luta te tira
-  da arena e reseta a luta (se mais gente estiver lutando, a luta
-  continua para eles).
+- O item "Pedra da Arena do Tirano" nao gera mais nada (saiu do
+  criativo e a receita foi removida); quem ja tinha um guardado
+  pode usar dentro da luta para desistir e sair (emergencia).
 - Nas cutscenes (entrada e morte) a hotbar some e volta no fim.
+
+BOSS BEM MAIS ATIVO (novo na v1.4.0)
+- Ele nao fica mais parado olhando: corre atras do player, circula
+  voce entre um golpe e outro mantendo a distancia de ataque e
+  encadeia os ataques com pausas bem menores.
+- Recuperacao dos golpes mais curta e velocidade de perseguicao
+  maior (fase 2 ainda mais agressivo). O alcance justo dos golpes
+  continua igual: nao acerta de longe e desviar funciona.
 
 COMO INVOCAR (fora da arena, para testar)
 - Ovo gerador no criativo (aba Ovos Geradores):
   "Ovo Gerador de Tirano de Pedra"
 - Ou comando: /summon dinoboss:tirano_de_pedra
 
-O QUE MUDOU NA v1.3.0
-- Ataques bem mais rapidos e focados no player: preparacao, delay e
-  recuperacao menores, persegue mais rapido, vira para voce mais
-  rapido e escolhe o golpe pela sua posicao com mais frequencia.
-  O alcance justo dos golpes continua igual (desviar funciona).
-- Um pouquinho maior de tamanho (modelo e hitbox proporcionais).
-- Garras das maos e dos pes afiadas e pontiagudas, sem unha quadrada.
-- Olhos pegando fogo: chamas saindo dos dois olhos o tempo todo,
-  mais intensas na fase 2 e no rugido da entrada.
-- Arena 45x45 com entrada unica que fecha durante a luta, boss
-  dormindo no centro e cutscene de entrada (levanta e ruge).
-- Hotbar escondida durante as cutscenes.
-- Todo o resto igual: andar em fases, morte cremando com cutscene,
-  sem drops e sem XP.
-
 ATAQUES (preparacao + delay curto + recuperacao, sem destruir blocos)
 - Mordida, rabada 360, salto com onda de impacto, rugido que empurra
   e enfraquece, investida (bate na parede = atordoado, toma +50%),
   pisao. Fase 2 abaixo de 50% de vida: mais rapido e agressivo.
+- Morte cremando e virando po com cutscene, sem drops e sem XP.

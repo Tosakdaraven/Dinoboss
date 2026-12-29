@@ -9,9 +9,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
 /**
- * Pedra da Arena do Tirano: usar constroi a arena 45x45 na frente do
- * player (uma por mundo), com o boss dormindo no centro. Usar de novo
- * dentro da arena durante a luta = desistir e sair (emergencia).
+ * Pedra da Arena do Tirano (v1.4.0): a arena nasce sozinha com o
+ * mundo, entao o item nao gera mais nada. Ele ficou so como
+ * emergencia: usar dentro da arena durante a luta = desistir e sair,
+ * e o boss volta a dormir para tentar de novo.
  */
 public class ArenaStoneItem extends Item {
     public ArenaStoneItem(Properties properties) {
@@ -28,11 +29,10 @@ public class ArenaStoneItem extends Item {
         if (ArenaManager.tryGiveUp(serverPlayer)) {
             return InteractionResultHolder.success(stack);
         }
-        boolean built = ArenaManager.buildArena(serverPlayer);
-        if (built && !player.getAbilities().instabuild) {
-            stack.shrink(1);
-        }
-        return built ? InteractionResultHolder.success(stack)
-                : InteractionResultHolder.fail(stack);
+        player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
+                "A arena do Tirano de Pedra ja nasce com o mundo. "
+                        + "Use /locate dinoboss para encontrar ela. "
+                        + "Esta pedra so serve para desistir no meio da luta."));
+        return InteractionResultHolder.fail(stack);
     }
 }

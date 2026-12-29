@@ -60,9 +60,9 @@ public class LocateDinoBossCommand {
 
         if (data.state == ArenaData.STATE_NONE) {
             source.sendSuccess(() -> Component.literal(
-                    "A arena do Tirano de Pedra ainda nao foi criada neste mundo. "
-                            + "Use a Pedra da Arena do Tirano para construir a arena "
-                            + "e depois tente /locate dinoboss de novo.")
+                    "A arena do Tirano de Pedra ainda nao nasceu neste mundo. "
+                            + "Ela e gerada sozinha quando o mundo abre; "
+                            + "reinicie o mundo e tente /locate dinoboss de novo.")
                     .withStyle(ChatFormatting.YELLOW), false);
             return 0;
         }
