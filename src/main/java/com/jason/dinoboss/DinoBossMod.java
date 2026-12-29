@@ -1,6 +1,10 @@
 package com.jason.dinoboss;
 
 import com.jason.dinoboss.entity.TiranoDePedraEntity;
+import com.jason.dinoboss.network.DeathCutscenePacket;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraftforge.network.NetworkRegistry;
+import net.minecraftforge.network.simple.SimpleChannel;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
@@ -28,7 +32,7 @@ public class DinoBossMod {
     public static final RegistryObject<EntityType<TiranoDePedraEntity>> TIRANO_DE_PEDRA =
             ENTITIES.register("tirano_de_pedra", () -> EntityType.Builder
                     .of(TiranoDePedraEntity::new, MobCategory.MONSTER)
-                    .sized(2.6F, 4.6F)
+                    .sized(2.2F, 3.9F) // hitbox justa, do tamanho do modelo
                     .clientTrackingRange(12)
                     .updateInterval(2)
                     .fireImmune()
@@ -39,7 +43,14 @@ public class DinoBossMod {
                     TIRANO_DE_PEDRA, 0x2E3B37, 0xFF7A00,
                     new Item.Properties()));
 
+    /** Canal para a cutscene da cremacao (servidor -> cliente). */
+    public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
+            new ResourceLocation(MODID, "main"), () -> "1", "1"::equals, "1"::equals);
+
     public DinoBossMod() {
+        CHANNEL.registerMessage(0, DeathCutscenePacket.class,
+                DeathCutscenePacket::encode, DeathCutscenePacket::decode,
+                DeathCutscenePacket::handle);
         IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
         ENTITIES.register(modBus);
         ITEMS.register(modBus);

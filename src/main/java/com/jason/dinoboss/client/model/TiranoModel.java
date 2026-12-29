@@ -73,13 +73,23 @@ public class TiranoModel extends EntityModel<TiranoDePedraEntity> {
         // ------------------------------------------------------------ corpo
         CubeListBuilder bodyCubes = CubeListBuilder.create()
                 .texOffs(0, 0).addBox(-15, -20, -20, 30, 24, 42)
-                .texOffs(208, 16).addBox(-12, -6, -16, 24, 8, 34);
-        // Espinhos/placas ao longo das costas
-        for (int i = 0; i < 5; i++) {
-            int z = -16 + i * 9;
-            bodyCubes.texOffs(192, 16).addBox(-3, -29, z, 6, 10, 7);
-            bodyCubes.texOffs(192, 16).addBox(-9, -26, z + 3, 5, 7, 6);
-            bodyCubes.texOffs(192, 16).addBox(4, -26, z + 3, 5, 7, 6);
+                .texOffs(208, 16).addBox(-12, -6, -16, 24, 8, 34)
+                // peitoral e placas dos ombros/quadril (volume da referencia)
+                .texOffs(0, 0).addBox(-13, -18, -23, 26, 20, 6)
+                .texOffs(192, 16).addBox(-18, -22, -18, 6, 12, 14)
+                .texOffs(192, 16).addBox(12, -22, -18, 6, 12, 14)
+                .texOffs(192, 16).addBox(-18, -20, 8, 6, 11, 13)
+                .texOffs(192, 16).addBox(12, -20, 8, 6, 11, 13);
+        // Espinhos/placas ao longo das costas (fileira central maior,
+        // duas fileiras laterais desencontradas, como na referencia)
+        for (int i = 0; i < 6; i++) {
+            int z = -18 + i * 8;
+            int h = 12 - Math.abs(i - 2);
+            bodyCubes.texOffs(192, 16).addBox(-3, -20 - h, z, 6, h, 7);
+            bodyCubes.texOffs(192, 16).addBox(-10, -27, z + 4, 5, 8, 6);
+            bodyCubes.texOffs(192, 16).addBox(5, -27, z + 4, 5, 8, 6);
+            bodyCubes.texOffs(192, 16).addBox(-15, -23, z + 1, 4, 6, 5);
+            bodyCubes.texOffs(192, 16).addBox(11, -23, z + 1, 4, 6, 5);
         }
         PartDefinition body = root.addOrReplaceChild("body", bodyCubes,
                 PartPose.offset(0, -34, 2));
@@ -87,41 +97,61 @@ public class TiranoModel extends EntityModel<TiranoDePedraEntity> {
         // ------------------------------------------------------------ pescoco/cabeca
         PartDefinition neck = body.addOrReplaceChild("neck", CubeListBuilder.create()
                         .texOffs(0, 80).addBox(-11, -12, -10, 22, 20, 16)
-                        .texOffs(192, 16).addBox(-3, -20, -2, 6, 9, 7)
-                        .texOffs(192, 16).addBox(-3, -19, 5, 6, 8, 6),
+                        .texOffs(192, 16).addBox(-3, -21, -4, 6, 10, 7)
+                        .texOffs(192, 16).addBox(-3, -20, 4, 6, 9, 6)
+                        .texOffs(192, 16).addBox(-14, -16, -2, 5, 8, 8)
+                        .texOffs(192, 16).addBox(9, -16, -2, 5, 8, 8),
                 PartPose.offset(0, -16, -18));
 
         CubeListBuilder headCubes = CubeListBuilder.create()
                 .texOffs(0, 120).addBox(-11, -14, -24, 22, 16, 30)
                 .texOffs(110, 120).addBox(-9, -8, -32, 18, 10, 10)
+                // focinho afunilando + ponte do nariz em placas
+                .texOffs(110, 120).addBox(-7, -6, -36, 14, 8, 5)
+                .texOffs(192, 16).addBox(-4, -12, -30, 8, 4, 12)
+                .texOffs(192, 16).addBox(-3, -15, -20, 6, 4, 9)
+                // bochechas/mandibula larga e espinhos atras da cabeca
+                .texOffs(0, 120).addBox(-13, -6, -14, 4, 10, 14)
+                .texOffs(0, 120).addBox(9, -6, -14, 4, 10, 14)
+                .texOffs(192, 16).addBox(-12, -16, -4, 4, 7, 6)
+                .texOffs(192, 16).addBox(8, -16, -4, 4, 7, 6)
+                .texOffs(192, 16).addBox(-2, -19, -6, 5, 7, 6)
                 // interior da boca (laranja)
                 .texOffs(224, 0).addBox(-8, -1, -29, 16, 3, 25)
                 // olhos laranja brilhantes
-                .texOffs(192, 0).addBox(-12, -10, -20, 2, 4, 6)
-                .texOffs(192, 0).addBox(10, -10, -20, 2, 4, 6)
-                // sobrancelhas de pedra
-                .texOffs(192, 16).addBox(-12, -14, -21, 4, 3, 8)
-                .texOffs(192, 16).addBox(8, -14, -21, 4, 3, 8);
-        // Dentes superiores
+                .texOffs(192, 0).addBox(-12, -10, -21, 2, 5, 7)
+                .texOffs(192, 0).addBox(10, -10, -21, 2, 5, 7)
+                // sobrancelhas de pedra pesadas (olhar de boss)
+                .texOffs(192, 16).addBox(-13, -15, -22, 5, 4, 10)
+                .texOffs(192, 16).addBox(8, -15, -22, 5, 4, 10);
+        // Dentes superiores: frente + fileiras laterais, presas maiores
         for (int i = 0; i < 5; i++) {
             int x = -7 + i * 3;
-            headCubes.texOffs(208, 0).addBox(x, 2, -30, 3, 6, 3);
+            headCubes.texOffs(208, 0).addBox(x, 2, -33, 3, 6, 3);
         }
-        headCubes.texOffs(208, 0).addBox(-10, 2, -22, 3, 7, 3);
-        headCubes.texOffs(208, 0).addBox(7, 2, -22, 3, 7, 3);
-        headCubes.texOffs(208, 0).addBox(-10, 2, -14, 3, 6, 3);
-        headCubes.texOffs(208, 0).addBox(7, 2, -14, 3, 6, 3);
+        for (int i = 0; i < 4; i++) {
+            int z = -28 + i * 6;
+            int len = i == 0 ? 8 : 6;
+            headCubes.texOffs(208, 0).addBox(-10, 2, z, 3, len, 3);
+            headCubes.texOffs(208, 0).addBox(7, 2, z, 3, len, 3);
+        }
         PartDefinition head = neck.addOrReplaceChild("head", headCubes,
                 PartPose.offset(0, -8, -8));
 
         CubeListBuilder jawCubes = CubeListBuilder.create()
-                .texOffs(110, 145).addBox(-9, 0, -28, 18, 6, 30);
+                .texOffs(110, 145).addBox(-9, 0, -28, 18, 6, 30)
+                // queixo afunilado + interior da boca na mandibula
+                .texOffs(110, 145).addBox(-7, 1, -33, 14, 5, 6)
+                .texOffs(224, 0).addBox(-7, -1, -27, 14, 2, 23);
         for (int i = 0; i < 5; i++) {
             int x = -7 + i * 3;
-            jawCubes.texOffs(208, 0).addBox(x, -5, -27, 3, 5, 3);
+            jawCubes.texOffs(208, 0).addBox(x, -5, -30, 3, 5, 3);
         }
-        jawCubes.texOffs(208, 0).addBox(-9, -5, -18, 3, 5, 3);
-        jawCubes.texOffs(208, 0).addBox(6, -5, -18, 3, 5, 3);
+        for (int i = 0; i < 3; i++) {
+            int z = -24 + i * 7;
+            jawCubes.texOffs(208, 0).addBox(-9, -5, z, 3, 5, 3);
+            jawCubes.texOffs(208, 0).addBox(6, -5, z, 3, 5, 3);
+        }
         head.addOrReplaceChild("jaw", jawCubes, PartPose.offset(0, 3, -2));
 
         // ------------------------------------------------------------ bracinhos
@@ -149,7 +179,12 @@ public class TiranoModel extends EntityModel<TiranoDePedraEntity> {
                 PartPose.offset(0, -1, 22));
         tail3.addOrReplaceChild("tail4", CubeListBuilder.create()
                         .texOffs(180, 215).addBox(-4, -4, 0, 8, 8, 20)
-                        .texOffs(192, 16).addBox(-2, -9, 4, 4, 5, 5),
+                        .texOffs(192, 16).addBox(-2, -9, 4, 4, 5, 5)
+                        .texOffs(192, 16).addBox(-2, -8, 12, 4, 5, 5)
+                        // ponta da cauda afunilando com espinhos laterais
+                        .texOffs(180, 215).addBox(-3, -3, 20, 6, 6, 8)
+                        .texOffs(192, 16).addBox(-6, -2, 22, 3, 4, 5)
+                        .texOffs(192, 16).addBox(3, -2, 22, 3, 4, 5),
                 PartPose.offset(0, -1, 20));
 
         return LayerDefinition.create(mesh, 256, 256);
@@ -169,7 +204,10 @@ public class TiranoModel extends EntityModel<TiranoDePedraEntity> {
     private static void addLeg(PartDefinition root, String legName, String shinName,
                                String footName, int x) {
         PartDefinition leg = root.addOrReplaceChild(legName, CubeListBuilder.create()
-                        .texOffs(150, 40).addBox(-8, -8, -9, 16, 24, 20),
+                        .texOffs(150, 40).addBox(-8, -8, -9, 16, 24, 20)
+                        // placa da coxa e joelho de pedra
+                        .texOffs(192, 16).addBox(-9, -6, -11, 18, 9, 5)
+                        .texOffs(192, 16).addBox(-7, 10, -12, 14, 7, 5),
                 PartPose.offset(x, -36, 6));
         PartDefinition shin = leg.addOrReplaceChild(shinName, CubeListBuilder.create()
                         .texOffs(150, 90).addBox(-6, 0, -6, 12, 16, 13),
@@ -177,8 +215,10 @@ public class TiranoModel extends EntityModel<TiranoDePedraEntity> {
         CubeListBuilder foot = CubeListBuilder.create()
                 .texOffs(90, 90).addBox(-7, 0, -14, 14, 6, 20);
         for (int i = 0; i < 3; i++) {
-            foot.texOffs(240, 0).addBox(-6 + i * 5, 1, -19, 3, 3, 5);
+            foot.texOffs(240, 0).addBox(-6 + i * 5, 1, -20, 3, 4, 6);
         }
+        // garra traseira
+        foot.texOffs(240, 0).addBox(-2, 1, 5, 3, 3, 4);
         shin.addOrReplaceChild(footName, foot, PartPose.offset(0, 14, -2));
     }
 
@@ -203,196 +243,291 @@ public class TiranoModel extends EntityModel<TiranoDePedraEntity> {
         root.zRot = 0;
     }
 
+    // Suavizacao entre frames: a pose alvo e calculada por tick, mas o que
+    // aparece na tela desliza ate ela (sem o movimento duro de 20 fps)
+    private int smoothEntityId = -1;
+    private float smoothAge = -1.0F;
+    private float[][] smoothPose;
+    private float charFactor; // 0 = normal, 1 = carbonizado/cinza (morte)
+
+    private ModelPart[] allParts() {
+        return new ModelPart[]{root, body, neck, head, jaw, armLeft, armRight,
+                forearmLeft, forearmRight, legLeft, legRight, shinLeft, shinRight,
+                footLeft, footRight, tail1, tail2, tail3, tail4};
+    }
+
+    private void applySmoothing(TiranoDePedraEntity entity, float ageInTicks) {
+        ModelPart[] parts = allParts();
+        if (smoothPose == null || smoothEntityId != entity.getId()
+                || ageInTicks < smoothAge || ageInTicks - smoothAge > 4.0F) {
+            smoothPose = new float[parts.length][4];
+            for (int i = 0; i < parts.length; i++) {
+                smoothPose[i][0] = parts[i].xRot;
+                smoothPose[i][1] = parts[i].yRot;
+                smoothPose[i][2] = parts[i].zRot;
+                smoothPose[i][3] = parts[i].y;
+            }
+            smoothEntityId = entity.getId();
+            smoothAge = ageInTicks;
+            return;
+        }
+        float dt = Math.max(0.0F, ageInTicks - smoothAge);
+        smoothAge = ageInTicks;
+        // Constante de tempo curta: fluido sem ficar "atrasado" no golpe
+        float alpha = 1.0F - (float) Math.exp(-dt * 1.35F);
+        for (int i = 0; i < parts.length; i++) {
+            smoothPose[i][0] += (parts[i].xRot - smoothPose[i][0]) * alpha;
+            smoothPose[i][1] += (parts[i].yRot - smoothPose[i][1]) * alpha;
+            smoothPose[i][2] += (parts[i].zRot - smoothPose[i][2]) * alpha;
+            smoothPose[i][3] += (parts[i].y - smoothPose[i][3]) * alpha;
+            parts[i].xRot = smoothPose[i][0];
+            parts[i].yRot = smoothPose[i][1];
+            parts[i].zRot = smoothPose[i][2];
+            parts[i].y = smoothPose[i][3];
+        }
+    }
+
     @Override
     public void setupAnim(TiranoDePedraEntity entity, float limbSwing, float limbSwingAmount,
                           float ageInTicks, float netHeadYaw, float headPitch) {
         resetPose();
         float amount = Mth.clamp(limbSwingAmount, 0.0F, 1.0F);
-        float walk = limbSwing * 0.55F;
+        float walk = limbSwing * 0.5F;
         boolean enraged = entity.isEnraged();
-        float speedFactor = enraged ? 1.35F : 1.0F;
+        float speedFactor = enraged ? 1.3F : 1.0F;
+        int state = entity.getAttackState();
+        // Tempo continuo do ataque (tick + fracao do frame): poses deslizam
+        float t = entity.getAttackTicks() + (ageInTicks - Mth.floor(ageInTicks));
 
-        // --- base: respirar, andar, cauda balancando, cabeca seguindo o alvo
-        float breathe = Mth.sin(ageInTicks * 0.06F * speedFactor) * 0.02F;
+        // --- base: respirar, andar uma perna por vez, peso do corpo
+        float breathe = Mth.sin(ageInTicks * 0.055F * speedFactor) * 0.02F;
         body.xRot += 0.06F + breathe;
-        root.y += Mth.abs(Mth.cos(walk)) * 1.6F * amount;
-        body.zRot += Mth.sin(walk) * 0.05F * amount;
-        body.yRot += Mth.sin(walk) * 0.04F * amount;
+        // Bob do corpo: desce quando as duas patas estao no chao,
+        // sobe empurrado pela perna de apoio
+        float bob = (0.5F - 0.5F * Mth.cos(walk * 2.0F)) * 1.7F * amount;
+        root.y += bob;
+        // Peso jogando de um lado pro outro, sobre a perna de apoio
+        body.zRot += Mth.sin(walk) * 0.065F * amount;
+        body.yRot += Mth.sin(walk) * 0.05F * amount;
+        body.xRot += Mth.sin(walk * 2.0F) * 0.025F * amount;
 
-        float legSwing = Mth.cos(walk) * 0.75F * amount;
-        legLeft.xRot += legSwing;
-        legRight.xRot -= legSwing;
-        shinLeft.xRot += Math.max(0.0F, -Mth.sin(walk)) * 0.9F * amount + 0.08F;
-        shinRight.xRot += Math.max(0.0F, Mth.sin(walk)) * 0.9F * amount + 0.08F;
-        footLeft.xRot += -legSwing * 0.5F - shinLeft.xRot * 0.4F;
-        footRight.xRot += legSwing * 0.5F - shinRight.xRot * 0.4F;
+        // Uma perna por vez: a que esta no ar dobra o joelho e levanta,
+        // a de apoio fica esticada empurrando o corpo
+        float liftLeft = Math.max(0.0F, Mth.sin(walk));
+        float liftRight = Math.max(0.0F, -Mth.sin(walk));
+        float legSwing = Mth.cos(walk) * 0.68F * amount;
+        legLeft.xRot += legSwing - liftLeft * 0.18F * amount;
+        legRight.xRot += -legSwing - liftRight * 0.18F * amount;
+        shinLeft.xRot += (float) Math.pow(liftLeft, 1.4F) * 1.05F * amount + 0.07F;
+        shinRight.xRot += (float) Math.pow(liftRight, 1.4F) * 1.05F * amount + 0.07F;
+        footLeft.xRot += -legSwing * 0.45F - shinLeft.xRot * 0.35F + liftLeft * 0.25F * amount;
+        footRight.xRot += legSwing * 0.45F - shinRight.xRot * 0.35F + liftRight * 0.25F * amount;
 
-        armLeft.xRot += -legSwing * 0.5F - 0.25F;
-        armRight.xRot += legSwing * 0.5F - 0.25F;
-        armLeft.zRot += 0.18F;
-        armRight.zRot -= 0.18F;
-        forearmLeft.xRot += -0.65F + Mth.sin(ageInTicks * 0.08F) * 0.08F;
-        forearmRight.xRot += -0.65F - Mth.sin(ageInTicks * 0.08F) * 0.08F;
+        // Bracinhos balancam contra as pernas
+        armLeft.xRot += -legSwing * 0.55F - 0.25F;
+        armRight.xRot += legSwing * 0.55F - 0.25F;
+        armLeft.zRot += 0.18F + Mth.sin(walk) * 0.04F * amount;
+        armRight.zRot -= 0.18F - Mth.sin(walk) * 0.04F * amount;
+        forearmLeft.xRot += -0.65F + Mth.sin(ageInTicks * 0.07F) * 0.08F;
+        forearmRight.xRot += -0.65F - Mth.sin(ageInTicks * 0.07F) * 0.08F;
 
-        float tailSway = Mth.sin(ageInTicks * 0.07F * speedFactor) * 0.10F
-                + Mth.sin(walk) * 0.10F * amount;
-        tail1.xRot += -0.10F;
+        // Cauda acompanha com atraso de segmento em segmento (chicote suave)
+        float swayBase = ageInTicks * 0.065F * speedFactor;
+        tail1.xRot += -0.10F + Mth.sin(walk * 2.0F) * 0.03F * amount;
         tail2.xRot += -0.06F;
         tail3.xRot += 0.02F;
         tail4.xRot += 0.08F;
-        tail1.yRot += tailSway;
-        tail2.yRot += tailSway * 1.2F;
-        tail3.yRot += tailSway * 1.4F;
-        tail4.yRot += tailSway * 1.6F;
+        tail1.yRot += Mth.sin(swayBase) * 0.09F + Mth.sin(walk - 0.4F) * 0.09F * amount;
+        tail2.yRot += Mth.sin(swayBase - 0.55F) * 0.12F + Mth.sin(walk - 0.9F) * 0.11F * amount;
+        tail3.yRot += Mth.sin(swayBase - 1.1F) * 0.14F + Mth.sin(walk - 1.4F) * 0.13F * amount;
+        tail4.yRot += Mth.sin(swayBase - 1.65F) * 0.16F + Mth.sin(walk - 1.9F) * 0.15F * amount;
 
-        neck.xRot += -0.10F;
+        // Cabeca estabilizada: compensa o bob e o balanco do corpo
+        neck.xRot += -0.10F - Mth.sin(walk * 2.0F) * 0.03F * amount;
         head.yRot += Mth.clamp(netHeadYaw, -45.0F, 45.0F) * Mth.DEG_TO_RAD;
         head.xRot += Mth.clamp(headPitch, -30.0F, 40.0F) * Mth.DEG_TO_RAD
-                + Mth.sin(walk * 2.0F) * 0.04F * amount;
+                - Mth.sin(walk * 2.0F) * 0.045F * amount;
         jaw.xRot += 0.08F + breathe * 1.5F + (enraged ? 0.18F : 0.0F);
 
-        // --- poses dos ataques (telegraph -> golpe -> recuperacao)
-        int state = entity.getAttackState();
-        float t = entity.getAttackTicks();
-        if (state == TiranoDePedraEntity.STATE_BITE) {
-                float windup = ease(t, 0, 18);
-                float strike = ease(t, 18, 23);
-                float recover = ease(t, 30, 52);
-                float pose = windup * (1.0F - strike);
-                head.xRot += -0.55F * pose + 0.65F * strike * (1.0F - recover);
-                neck.xRot += -0.30F * pose + 0.35F * strike * (1.0F - recover);
-                body.xRot += -0.14F * pose + 0.18F * strike * (1.0F - recover);
-                root.y += 3.0F * pose;
-                jaw.xRot += 0.95F * pose - 0.08F * strike;
-                if (t > 26 && t < 44) {
-                    head.yRot += Mth.sin(t * 1.4F) * 0.14F * (1.0F - recover);
-                }
-            }
-        else if (state == TiranoDePedraEntity.STATE_TAIL) {
-                float windup = ease(t, 0, 20);
-                float spin = ease(t, 20, 26) * (1.0F - ease(t, 40, 56));
-                body.yRot += 0.55F * windup * (1.0F - spin);
-                body.zRot += 0.16F * spin;
-                root.y += 2.5F * windup * (1.0F - spin) + 1.5F * spin;
-                float curl = windup * (1.0F - spin);
-                tail1.yRot += -0.45F * curl;
-                tail2.yRot += -0.50F * curl;
-                tail3.yRot += -0.55F * curl;
-                tail4.yRot += -0.60F * curl;
-                tail1.xRot += -0.08F * spin;
-                tail2.xRot += -0.05F * spin;
-                jaw.xRot += 0.35F * spin + 0.25F * ease(t, 44, 60);
-                head.xRot += 0.20F * windup;
-            }
-        else if (state == TiranoDePedraEntity.STATE_LEAP) {
-                float crouch = ease(t, 0, 26);
-                float air = ease(t, 26, 34);
-                root.y += 7.0F * crouch * (1.0F - air);
-                body.xRot += 0.28F * crouch * (1.0F - air) - 0.22F * air;
-                legLeft.xRot += -0.55F * crouch * (1.0F - air) + 0.45F * air;
-                legRight.xRot += -0.55F * crouch * (1.0F - air) + 0.45F * air;
-                shinLeft.xRot += 0.85F * crouch;
-                shinRight.xRot += 0.85F * crouch;
-                head.xRot += 0.30F * crouch * (1.0F - air) - 0.15F * air;
-                jaw.xRot += 0.55F * crouch;
-                tail1.xRot += 0.30F * crouch - 0.25F * air;
-                armLeft.xRot += 0.70F * air;
-                armRight.xRot += 0.70F * air;
-            }
-        else if (state == TiranoDePedraEntity.STATE_SHOCKWAVE) {
-                float land = 1.0F - ease(t, 0, 26);
-                root.y += 6.0F * land;
-                body.xRot += 0.30F * land;
-                legLeft.xRot += -0.45F * land;
-                legRight.xRot += -0.45F * land;
-                shinLeft.xRot += 0.70F * land;
-                shinRight.xRot += 0.70F * land;
-                head.xRot += 0.35F * land;
-                jaw.xRot += 0.45F * land + 0.20F * ease(t, 26, 50);
-                tail1.xRot += 0.35F * land;
-            }
-        else if (state == TiranoDePedraEntity.STATE_ROAR) {
-                float up = ease(t, 0, 20) * (1.0F - ease(t, 38, 58));
-                head.xRot += -0.75F * up;
-                neck.xRot += -0.35F * up;
-                body.xRot += -0.20F * up;
-                jaw.xRot += 1.05F * up;
-                armLeft.zRot += 0.95F * up;
-                armRight.zRot -= 0.95F * up;
-                armLeft.xRot += -0.50F * up;
-                armRight.xRot += -0.50F * up;
-                root.y += -1.5F * up + Mth.sin(t * 2.2F) * 0.5F * up;
-                head.yRot += Mth.sin(t * 1.8F) * 0.06F * up;
-            }
-        else if (state == TiranoDePedraEntity.STATE_CHARGE) {
-                if (t < 30) {
-                    float windup = ease(t, 0, 14);
-                    body.xRot += 0.22F * windup;
-                    head.xRot += 0.38F * windup;
-                    neck.xRot += 0.20F * windup;
-                    root.y += 3.5F * windup;
-                    jaw.xRot += 0.40F * windup;
-                    // Raspa a pata direita no chao (telegraph classico)
-                    legRight.xRot += Mth.sin(t * 0.85F) * 0.65F * windup;
-                    shinRight.xRot += Math.max(0.0F, Mth.cos(t * 0.85F)) * 0.7F * windup;
-                    tail1.yRot += Mth.sin(t * 0.5F) * 0.16F * windup;
-                } else if (t <= 58) {
-                    float gallop = ageInTicks * 0.85F;
-                    body.xRot += 0.32F;
-                    head.xRot += 0.25F;
-                    jaw.xRot += 0.55F;
-                    root.y += Mth.abs(Mth.sin(gallop)) * 2.4F;
-                    legLeft.xRot += Mth.cos(gallop) * 0.95F;
-                    legRight.xRot += Mth.cos(gallop + 0.6F) * 0.95F;
-                    shinLeft.xRot += Math.max(0.0F, -Mth.sin(gallop)) * 1.0F;
-                    shinRight.xRot += Math.max(0.0F, -Mth.sin(gallop + 0.6F)) * 1.0F;
-                    tail1.yRot *= 0.3F;
-                    tail2.yRot *= 0.3F;
-                    tail3.yRot *= 0.3F;
-                    tail4.yRot *= 0.3F;
-                } else {
-                    float recover = 1.0F - ease(t, 58, 84);
-                    body.xRot += 0.15F * recover;
-                    jaw.xRot += 0.45F * recover;
-                    head.xRot += 0.20F * recover;
-                }
-            }
-        else if (state == TiranoDePedraEntity.STATE_STOMP) {
-                float raise = ease(t, 0, 16);
-                float slam = ease(t, 16, 19);
-                float pose = raise * (1.0F - slam);
-                legRight.xRot += -1.15F * pose + 0.12F * slam * (1.0F - ease(t, 26, 46));
-                shinRight.xRot += 0.55F * pose;
-                body.zRot += 0.14F * pose - 0.10F * slam * (1.0F - ease(t, 26, 46));
-                body.xRot += -0.10F * pose + 0.16F * slam * (1.0F - ease(t, 26, 46));
-                root.y += -1.0F * pose + 2.5F * slam * (1.0F - ease(t, 26, 46));
-                jaw.xRot += 0.40F * pose;
-                head.xRot += -0.15F * pose + 0.25F * slam * (1.0F - ease(t, 26, 46));
-            }
-        else if (state == TiranoDePedraEntity.STATE_STUNNED) {
-                float sway = Mth.sin(ageInTicks * 0.12F) * 0.16F;
-                head.xRot += 0.62F;
-                head.yRot += sway;
-                neck.xRot += 0.30F;
-                body.xRot += 0.14F;
-                body.zRot += sway * 0.5F;
-                jaw.xRot += 0.45F;
-                armLeft.zRot += 0.45F;
-                armRight.zRot -= 0.45F;
-                root.y += 2.0F;
-            }
+        charFactor = 0.0F;
 
-        if (entity.isDeadOrDying()) {
+        // --- poses dos ataques: preparacao -> delay de leitura -> golpe
+        //     -> recuperacao (tudo com easing, sem corte)
+        if (state == TiranoDePedraEntity.STATE_BITE) {
+            float windup = ease(t, 0, 20);
+            float hold = ease(t, 20, 26);
+            float strike = ease(t, 26, 31);
+            float recover = ease(t, 38, 60);
+            float pose = windup * (1.0F - strike);
+            float tremble = Mth.sin(t * 2.4F) * 0.012F * hold * (1.0F - strike);
+            head.xRot += -0.55F * pose + 0.65F * strike * (1.0F - recover) + tremble;
+            neck.xRot += -0.30F * pose + 0.35F * strike * (1.0F - recover);
+            body.xRot += -0.14F * pose + 0.18F * strike * (1.0F - recover);
+            root.y += 3.0F * pose;
+            jaw.xRot += 0.95F * pose - 0.08F * strike;
+            if (t > 33 && t < 50) {
+                head.yRot += Mth.sin(t * 1.3F) * 0.13F * (1.0F - recover);
+            }
+        } else if (state == TiranoDePedraEntity.STATE_TAIL) {
+            float windup = ease(t, 0, 22);
+            float spin = ease(t, 28, 34) * (1.0F - ease(t, 48, 64));
+            body.yRot += 0.55F * windup * (1.0F - spin);
+            body.zRot += 0.16F * spin;
+            root.y += 2.5F * windup * (1.0F - spin) + 1.5F * spin;
+            float curl = windup * (1.0F - spin);
+            tail1.yRot += -0.45F * curl;
+            tail2.yRot += -0.50F * curl;
+            tail3.yRot += -0.55F * curl;
+            tail4.yRot += -0.60F * curl;
+            tail1.xRot += -0.08F * spin;
+            tail2.xRot += -0.05F * spin;
+            jaw.xRot += 0.35F * spin + 0.25F * ease(t, 52, 68);
+            head.xRot += 0.20F * windup;
+        } else if (state == TiranoDePedraEntity.STATE_LEAP) {
+            float crouch = ease(t, 0, 28);
+            float air = ease(t, 34, 42);
+            root.y += 7.0F * crouch * (1.0F - air);
+            body.xRot += 0.28F * crouch * (1.0F - air) - 0.22F * air;
+            legLeft.xRot += -0.55F * crouch * (1.0F - air) + 0.45F * air;
+            legRight.xRot += -0.55F * crouch * (1.0F - air) + 0.45F * air;
+            shinLeft.xRot += 0.85F * crouch;
+            shinRight.xRot += 0.85F * crouch;
+            head.xRot += 0.30F * crouch * (1.0F - air) - 0.15F * air;
+            jaw.xRot += 0.55F * crouch;
+            tail1.xRot += 0.30F * crouch - 0.25F * air;
+            armLeft.xRot += 0.70F * air;
+            armRight.xRot += 0.70F * air;
+        } else if (state == TiranoDePedraEntity.STATE_SHOCKWAVE) {
+            float land = 1.0F - ease(t, 0, 28);
+            root.y += 6.0F * land;
+            body.xRot += 0.30F * land;
+            legLeft.xRot += -0.45F * land;
+            legRight.xRot += -0.45F * land;
+            shinLeft.xRot += 0.70F * land;
+            shinRight.xRot += 0.70F * land;
+            head.xRot += 0.35F * land;
+            jaw.xRot += 0.45F * land + 0.20F * ease(t, 28, 52);
+            tail1.xRot += 0.35F * land;
+        } else if (state == TiranoDePedraEntity.STATE_ROAR) {
+            float up = ease(t, 0, 24) * (1.0F - ease(t, 44, 66));
+            head.xRot += -0.75F * up;
+            neck.xRot += -0.35F * up;
+            body.xRot += -0.20F * up;
+            jaw.xRot += 1.05F * up;
+            armLeft.zRot += 0.95F * up;
+            armRight.zRot -= 0.95F * up;
+            armLeft.xRot += -0.50F * up;
+            armRight.xRot += -0.50F * up;
+            root.y += -1.5F * up + Mth.sin(t * 2.0F) * 0.5F * up;
+            head.yRot += Mth.sin(t * 1.6F) * 0.06F * up;
+        } else if (state == TiranoDePedraEntity.STATE_CHARGE) {
+            if (t < 38) {
+                float windup = ease(t, 0, 18);
+                body.xRot += 0.22F * windup;
+                head.xRot += 0.38F * windup;
+                neck.xRot += 0.20F * windup;
+                root.y += 3.5F * windup;
+                jaw.xRot += 0.40F * windup;
+                // Raspa a pata direita no chao (telegraph classico)
+                legRight.xRot += Mth.sin(t * 0.8F) * 0.65F * windup;
+                shinRight.xRot += Math.max(0.0F, Mth.cos(t * 0.8F)) * 0.7F * windup;
+                tail1.yRot += Mth.sin(t * 0.45F) * 0.16F * windup;
+            } else if (t <= 66) {
+                float gallop = ageInTicks * 0.8F;
+                body.xRot += 0.32F;
+                head.xRot += 0.25F;
+                jaw.xRot += 0.55F;
+                root.y += Mth.abs(Mth.sin(gallop)) * 2.4F;
+                legLeft.xRot += Mth.cos(gallop) * 0.95F;
+                legRight.xRot += Mth.cos(gallop + 0.6F) * 0.95F;
+                shinLeft.xRot += Math.max(0.0F, -Mth.sin(gallop)) * 1.0F;
+                shinRight.xRot += Math.max(0.0F, -Mth.sin(gallop + 0.6F)) * 1.0F;
+                tail1.yRot *= 0.3F;
+                tail2.yRot *= 0.3F;
+                tail3.yRot *= 0.3F;
+                tail4.yRot *= 0.3F;
+            } else {
+                float recover = 1.0F - ease(t, 66, 94);
+                body.xRot += 0.15F * recover;
+                jaw.xRot += 0.45F * recover;
+                head.xRot += 0.20F * recover;
+            }
+        } else if (state == TiranoDePedraEntity.STATE_STOMP) {
+            float raise = ease(t, 0, 18);
+            float slam = ease(t, 24, 27);
+            float pose = raise * (1.0F - slam);
+            float tremble = Mth.sin(t * 2.6F) * 0.02F * ease(t, 18, 24) * (1.0F - slam);
+            legRight.xRot += -1.15F * pose + tremble
+                    + 0.12F * slam * (1.0F - ease(t, 34, 54));
+            shinRight.xRot += 0.55F * pose;
+            body.zRot += 0.14F * pose - 0.10F * slam * (1.0F - ease(t, 34, 54));
+            body.xRot += -0.10F * pose + 0.16F * slam * (1.0F - ease(t, 34, 54));
+            root.y += -1.0F * pose + 2.5F * slam * (1.0F - ease(t, 34, 54));
+            jaw.xRot += 0.40F * pose;
+            head.xRot += -0.15F * pose + 0.25F * slam * (1.0F - ease(t, 34, 54));
+        } else if (state == TiranoDePedraEntity.STATE_STUNNED) {
+            float sway = Mth.sin(ageInTicks * 0.11F) * 0.16F;
+            head.xRot += 0.62F;
+            head.yRot += sway;
+            neck.xRot += 0.30F;
+            body.xRot += 0.14F;
+            body.zRot += sway * 0.5F;
+            jaw.xRot += 0.45F;
+            armLeft.zRot += 0.45F;
+            armRight.zRot -= 0.45F;
+            root.y += 2.0F;
+        } else if (state == TiranoDePedraEntity.STATE_DYING) {
+            // Cremacao: tomba de lado, queima tremendo, depois afunda
+            // e se desfaz em po (o encolhimento fica no renderer)
+            float collapse = ease(t, 0, 36);
+            float burn = ease(t, 30, 110);
+            float ash = ease(t, 110, 175);
+            root.zRot += 0.62F * collapse;
+            root.xRot += 0.10F * collapse;
+            root.y += 9.0F * collapse + 14.0F * ash;
+            body.xRot += 0.22F * collapse;
+            neck.xRot += 0.35F * collapse;
+            head.xRot += 0.55F * collapse;
+            head.zRot += 0.30F * collapse;
+            jaw.xRot += 0.70F * ease(t, 0, 20) * (1.0F - ease(t, 60, 120));
+            legLeft.xRot += -0.50F * collapse;
+            legRight.xRot += 0.35F * collapse;
+            shinLeft.xRot += 0.80F * collapse;
+            shinRight.xRot += 0.45F * collapse;
+            armLeft.zRot += 0.70F * collapse;
+            armRight.zRot -= 0.40F * collapse;
+            tail1.yRot += 0.35F * collapse;
+            tail2.yRot += 0.30F * collapse;
+            tail3.yRot += 0.25F * collapse;
+            tail4.yRot += 0.20F * collapse;
+            // Tremor do fogo consumindo o corpo
+            float tremble = burn * (1.0F - ash);
+            body.zRot += Mth.sin(t * 1.9F) * 0.02F * tremble;
+            head.yRot += Mth.sin(t * 1.5F) * 0.03F * tremble;
+            charFactor = Math.max(burn, ash);
+        }
+
+        if (entity.isDeadOrDying() && state != TiranoDePedraEntity.STATE_DYING) {
             head.xRot += 0.55F;
             jaw.xRot += 0.65F;
             armLeft.zRot += 0.6F;
             armRight.zRot -= 0.6F;
         }
+
+        applySmoothing(entity, ageInTicks);
     }
 
     @Override
     public void renderToBuffer(PoseStack poseStack, VertexConsumer buffer, int packedLight,
                                int packedOverlay, float red, float green, float blue, float alpha) {
+        if (charFactor > 0.01F && packedLight != 15728880) {
+            // Queimando de dentro pra fora: escurece e avermelha,
+            // depois vira cinza de po (a camada de brilho nao e afetada)
+            float dark = 1.0F - charFactor * 0.78F;
+            red *= dark * (1.0F + charFactor * 0.35F);
+            green *= dark;
+            blue *= dark * (1.0F - charFactor * 0.25F);
+        }
         root.render(poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
     }
 }

@@ -1,5 +1,5 @@
-DINO BOSS - TIRANO DE PEDRA (Minecraft 1.20.1 Forge)
-=====================================================
+DINO BOSS - TIRANO DE PEDRA v1.1.0 (Minecraft 1.20.1 Forge)
+============================================================
 
 Boss dinossauro gigante estilo soulslike, 2500 de vida, barra de boss.
 Nao precisa de nenhuma outra lib: sem GeckoLib, sem Epic Fight,
@@ -13,15 +13,32 @@ COMO GERAR O JAR NO GITHUB
    colando o conteudo de WORKFLOW-build.yml.txt
    (ou continue usando seu workflow atual, se ele ja compila
    projeto na raiz e pega o jar em build/libs).
-3. O jar gerado: dinoboss-1.20.1-1.0.0.jar
-   Apague o jar antigo do mesmo mod da pasta mods antes de testar.
+3. O jar gerado: dinoboss-1.20.1-1.1.0.jar
+   Apague o jar antigo (1.0.0) da pasta mods antes de testar.
 
 COMO INVOCAR
 - Ovo gerador no criativo (aba Ovos Geradores):
   "Ovo Gerador de Tirano de Pedra"
 - Ou comando: /summon dinoboss:tirano_de_pedra
 
-ATAQUES (todos com telegraph/preparacao e recuperacao, sem destruir blocos)
+O QUE MUDOU NA v1.1.0
+- Movimentacao fluida soulslike: animacao suavizada entre frames,
+  anda mexendo uma perna por vez com peso do corpo, cauda com atraso,
+  cabeca estabilizada e viradas com inercia.
+- Hitbox justa (2.2 x 3.9) e golpes so acertam na area real:
+  mordida so na frente da boca, rabada so no arco da cauda, pisao so
+  embaixo da pata, onda so no anel. Desviar funciona de verdade.
+- Leve delay de leitura antes de cada golpe sair (a direcao trava,
+  entao da para sair da frente) e pausa entre um golpe e outro.
+- Modelo 3D mais polido: mais placas e espinhos, focinho em camadas,
+  dentes completos, garras maiores e textura de pedra com rachaduras.
+- Ao matar NAO ganha nada: sem diamante, sem maca, sem itens, sem XP.
+- Morte com cutscene: ele tomba, crema queimando de dentro pra fora
+  e vira po subindo ao vento ate desaparecer. Quem estiver perto ve
+  barras de cinema, olhar conduzido e leve zoom; quando ele some,
+  a cutscene acaba e o controle volta. Quem esta longe nao e afetado.
+
+ATAQUES (preparacao + delay + recuperacao, sem destruir blocos)
 - Mordida: avanco de cabeca com a boca aberta, dano alto.
 - Rabada: gira 360 graus com a cauda, empurrao forte.
 - Salto com impacto: pula no alvo e pousa gerando onda de impacto
@@ -29,9 +46,6 @@ ATAQUES (todos com telegraph/preparacao e recuperacao, sem destruir blocos)
 - Rugido: empurra, deixa lento e fraco quem estiver perto.
 - Investida: raspa a pata no chao, corre em linha reta;
   se bater na parede fica ATORDOADO e toma 50% a mais de dano.
-- Pisao: levanta a perna e esmaga quem estiver embaixo.
+- Pisao: levanta a perna e esmaga quem estiver embaixo da pata.
 - Fase 2 (abaixo de 50% de vida): rugido de transicao, olhos e boca
   brilham mais, fica mais rapido, agressivo e bate mais forte.
-
-Drops: sucata de netherite, blocos de diamante, maca dourada encantada
-e 500 de experiencia.
