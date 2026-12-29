@@ -60,6 +60,10 @@ public class TiranoDePedraEntity extends Monster {
     public static final int STATE_SHOCKWAVE = 7;
     public static final int STATE_STUNNED = 8;
     public static final int STATE_DYING = 9;
+    public static final int STATE_SLEEPING = 10;
+    public static final int STATE_INTRO = 11;
+    /** Duracao da cutscene de entrada: levanta e ruge para o player. */
+    public static final int INTRO_TICKS = 78;
     /** Duracao total da cremacao (ticks): tombar, queimar, virar po. */
     public static final int DEATH_TICKS = 175;
 
@@ -82,6 +86,9 @@ public class TiranoDePedraEntity extends Monster {
     private Vec3 leapTarget = Vec3.ZERO;
     private Vec3 chargeDir = Vec3.ZERO;
     private final Set<UUID> hitThisAttack = new HashSet<>();
+    private boolean arenaBoss;
+    private BlockPos arenaHome;
+    private boolean introRoared;
 
     public TiranoDePedraEntity(EntityType<? extends Monster> type, Level level) {
         super(type, level);
@@ -93,7 +100,7 @@ public class TiranoDePedraEntity extends Monster {
     public static AttributeSupplier.Builder createAttributes() {
         return Monster.createMonsterAttributes()
                 .add(Attributes.MAX_HEALTH, 2500.0D)
-                .add(Attributes.MOVEMENT_SPEED, 0.30D)
+                .add(Attributes.MOVEMENT_SPEED, 0.37D)
                 .add(Attributes.ATTACK_DAMAGE, 18.0D)
                 .add(Attributes.ATTACK_KNOCKBACK, 2.0D)
                 .add(Attributes.ARMOR, 12.0D)
@@ -140,7 +147,9 @@ public class TiranoDePedraEntity extends Monster {
     // ------------------------------------------------------------------ sons
     @Override
     protected SoundEvent getAmbientSound() {
-        return getAttackState() == STATE_DYING ? null : SoundEvents.RAVAGER_AMBIENT;
+        int s = getAttackState();
+        return (s == STATE_DYING || s == STATE_SLEEPING || s == STATE_INTRO)
+                ? null : SoundEvents.RAVAGER_AMBIENT;
     }
 
     @Override
@@ -172,7 +181,8 @@ public class TiranoDePedraEntity extends Monster {
     @Override
     public void startSeenByPlayer(ServerPlayer player) {
         super.startSeenByPlayer(player);
-        if (getAttackState() != STATE_DYING) {
+        int s = getAttackState();
+        if (s != STATE_DYING && s != STATE_SLEEPING && s != STATE_INTRO) {
             this.bossBar.addPlayer(player);
         }
     }
@@ -208,8 +218,9 @@ public class TiranoDePedraEntity extends Monster {
 
     @Override
     public boolean hurt(DamageSource source, float amount) {
-        if (getAttackState() == STATE_DYING) {
-            return false; // ja esta cremando: nada interrompe a sequencia
+        int s = getAttackState();
+        if (s == STATE_DYING || s == STATE_SLEEPING || s == STATE_INTRO) {
+            return false; // dormindo/cutscene/cremando: invulneravel
         }
         // Atordoado depois de bater na parede: toma dano extra (janela soulslike)
         if (getAttackState() == STATE_STUNNED) {
@@ -262,10 +273,10 @@ public class TiranoDePedraEntity extends Monster {
 
         // Virada pesada e fluida: gira proporcional ao angulo que falta,
         // com teto por tick (inercia soulslike, sem corte seco)
-        float maxTurn = this.isEnraged() ? 4.2F : 2.8F;
+        float maxTurn = this.isEnraged() ? 6.4F : 4.8F;
         if (getAttackState() != STATE_TAIL && getAttackState() != STATE_DYING) {
             float delta = Mth.wrapDegrees(this.getYRot() - prevYaw);
-            float turn = Mth.clamp(delta * 0.42F, -maxTurn, maxTurn);
+            float turn = Mth.clamp(delta * 0.55F, -maxTurn, maxTurn);
             this.setYRot(prevYaw + turn);
         }
         // Corpo acompanha a cabeca com um atrasinho suave
@@ -282,12 +293,30 @@ public class TiranoDePedraEntity extends Monster {
             tickDying(dt);
             return;
         }
+        if (getAttackState() == STATE_SLEEPING) {
+            this.setTarget(null);
+            this.getNavigation().stop();
+            this.setDeltaMovement(0, Math.min(0.0D, this.getDeltaMovement().y), 0);
+            int st = getAttackTicks() + 1;
+            this.entityData.set(DATA_STATE_TICKS, st);
+            // Respiracao pesada de vez em quando, sem acordar
+            if (st % 90 == 0) {
+                this.playSound(SoundEvents.RAVAGER_AMBIENT, 1.1F, 0.32F);
+            }
+            return;
+        }
+        if (getAttackState() == STATE_INTRO) {
+            int it = getAttackTicks() + 1;
+            this.entityData.set(DATA_STATE_TICKS, it);
+            tickIntro(it);
+            return;
+        }
 
         // Transicao de fase em 50% de vida
         if (!this.phaseTwoTriggered && this.getHealth() <= this.getMaxHealth() * 0.5F && this.isAlive()) {
             this.phaseTwoTriggered = true;
             this.entityData.set(DATA_ENRAGED, true);
-            this.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.38D);
+            this.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.46D);
             startRoar(true);
             return;
         }
@@ -314,7 +343,7 @@ public class TiranoDePedraEntity extends Monster {
             tickStomp(t);
         } else if (state == STATE_STUNNED) {
             this.getNavigation().stop();
-            if (t >= 70) endAttack(30);
+            if (t >= 62) endAttack(12);
         } else {
             setState(STATE_IDLE);
         }
@@ -322,9 +351,10 @@ public class TiranoDePedraEntity extends Monster {
 
     private void endAttack(int cooldownTicks) {
         setState(STATE_IDLE);
-        // Leve delay de leitura entre golpes, como todo boss soulslike
-        int delay = cooldownTicks + 14 + this.random.nextInt(12);
-        this.cooldown = this.isEnraged() ? (int) (delay * 0.62F) : delay;
+        // Delay de leitura CURTO entre golpes (v1.3.0: bem mais ativo,
+        // sem deixar de ser soulslike)
+        int delay = cooldownTicks + 4 + this.random.nextInt(7);
+        this.cooldown = this.isEnraged() ? (int) (delay * 0.55F) : delay;
     }
 
     private LivingEntity target() {
@@ -351,13 +381,15 @@ public class TiranoDePedraEntity extends Monster {
         double angle = angleToTarget(target);
 
         // Perseguicao: acelera/desacelera suave conforme o angulo (peso)
-        double speed = Mth.clamp(1.02D - angle / 130.0D, 0.34D, 1.0D);
+        double speed = Mth.clamp(1.28D - angle / 120.0D, 0.45D, 1.25D);
         if (dist > 3.1D) {
             this.getNavigation().moveTo(target, speed);
         } else {
             this.getNavigation().stop();
-            this.getLookControl().setLookAt(target, 10.0F, 10.0F);
+            this.getLookControl().setLookAt(target, 14.0F, 14.0F);
         }
+        // Olha para o player o tempo todo durante a luta (foco total)
+        this.getLookControl().setLookAt(target, 16.0F, 16.0F);
 
         if (this.cooldown > 0 || !this.onGround()) {
             return;
@@ -365,21 +397,23 @@ public class TiranoDePedraEntity extends Monster {
 
         // Escolha do golpe conforme distancia e angulo (moveset soulslike)
         float r = this.random.nextFloat();
-        if (angle > 105 && dist < 6.8D) {
+        if (angle > 100 && dist < 7.2D) {
             startTail();                       // alvo atras: rabada
-        } else if (dist < 3.7D && angle > 50 && r < 0.55F) {
+        } else if (dist < 4.0D && angle > 45 && r < 0.60F) {
             startTail();                       // alvo colado do lado: rabada
-        } else if (dist < 3.5D && r < 0.45F) {
+        } else if (dist < 3.8D && r < 0.50F) {
             startStomp();                      // alvo embaixo: pisao
-        } else if (dist >= 2.6D && dist < 6.0D && angle < 40) {
+        } else if (dist >= 2.4D && dist < 6.6D && angle < 48) {
             startBite();                       // media distancia na frente: mordida
-        } else if (dist >= 6.8D && dist < 13.0D && angle < 32) {
+        } else if (dist >= 6.2D && dist < 14.0D && angle < 40) {
             if (r < 0.55F) startLeap(target);  // longe: salto com impacto
             else startCharge();                // ou investida
-        } else if (dist >= 13.0D && dist < 21.0D && angle < 28 && r < 0.5F) {
+        } else if (dist >= 14.0D && dist < 24.0D && angle < 34 && r < 0.65F) {
             startLeap(target);
-        } else if (dist < 8.5D && this.roarCooldown <= 0 && r < 0.16F) {
+        } else if (dist < 9.0D && this.roarCooldown <= 0 && r < 0.14F) {
             startRoar(false);                  // rugido ocasional
+        } else if (dist < 7.5D && angle < 60) {
+            startBite();                       // nunca fica so olhando
         }
     }
 
@@ -394,14 +428,14 @@ public class TiranoDePedraEntity extends Monster {
         this.getNavigation().stop();
         // Mira so durante a preparacao; no delay final a direcao trava
         // (desviar para o lado funciona de verdade)
-        if (t < 20) faceTargetSlowly(1.6F);
-        if (t == 26) {
+        if (t < 14) faceTargetSlowly(2.4F);
+        if (t == 19) {
             // Avanco da cabeca: pequeno impulso para frente
             Vec3 look = Vec3.directionFromRotation(0, this.getYRot());
             this.setDeltaMovement(look.x * 0.38D, this.getDeltaMovement().y, look.z * 0.38D);
             this.playSound(SoundEvents.RAVAGER_ATTACK, 2.2F, 0.5F);
         }
-        if (t >= 26 && t <= 33) {
+        if (t >= 19 && t <= 25) {
             // So acerta quem estiver bem na frente da boca
             Vec3 look = Vec3.directionFromRotation(0, this.getYRot());
             Vec3 mouth = this.position().add(look.x * 2.7D, 0, look.z * 2.7D);
@@ -411,7 +445,7 @@ public class TiranoDePedraEntity extends Monster {
                 }
             }
         }
-        if (t >= 60) endAttack(45);
+        if (t >= 44) endAttack(16);
     }
 
     // ----------------------------------------------------------------- rabada
@@ -423,11 +457,11 @@ public class TiranoDePedraEntity extends Monster {
 
     private void tickTail(int t) {
         this.getNavigation().stop();
-        if (t >= 28 && t <= 48) {
+        if (t >= 21 && t <= 36) {
             // Giro completo de 360 graus com a cauda esticada
-            this.setYRot(this.getYRot() + 18.0F);
+            this.setYRot(this.getYRot() + 22.5F);
             this.yBodyRot = this.getYRot();
-            if (t == 28 || t == 38) {
+            if (t == 21 || t == 29) {
                 this.playSound(SoundEvents.PLAYER_ATTACK_SWEEP, 2.4F, 0.35F);
             }
             // A cauda aponta para tras e varre o circulo: so acerta quem
@@ -452,7 +486,7 @@ public class TiranoDePedraEntity extends Monster {
                 }
             }
         }
-        if (t >= 76) endAttack(50);
+        if (t >= 56) endAttack(18);
     }
 
     // ------------------------------------------------------- salto + onda choque
@@ -467,8 +501,8 @@ public class TiranoDePedraEntity extends Monster {
     private void tickLeap(int t) {
         if (!this.leaped) {
             this.getNavigation().stop();
-            faceTargetSlowly(1.5F);
-            if (t >= 34) {
+            faceTargetSlowly(2.2F);
+            if (t >= 25) {
                 // Salto em direcao a posicao travada do alvo (da para esquivar)
                 Vec3 to = this.leapTarget.subtract(this.position());
                 double dist = Math.sqrt(to.x * to.x + to.z * to.z);
@@ -483,10 +517,10 @@ public class TiranoDePedraEntity extends Monster {
             return;
         }
         // No ar: espera pousar
-        if (t > 42 && this.onGround()) {
+        if (t > 32 && this.onGround()) {
             landImpact();
-        } else if (t > 105) {
-            endAttack(40); // seguranca
+        } else if (t > 85) {
+            endAttack(18); // seguranca
         }
     }
 
@@ -511,7 +545,7 @@ public class TiranoDePedraEntity extends Monster {
     private void tickShockwave(int t) {
         this.getNavigation().stop();
         // Anel que se expande ate 14 blocos; acerta quem estiver na borda do anel
-        double radius = 2.0D + t * 0.40D;
+        double radius = 2.0D + t * 0.50D;
         if (this.level() instanceof ServerLevel server && radius <= 12.0D) {
             int points = (int) (radius * 6);
             for (int i = 0; i < points; i++) {
@@ -538,21 +572,21 @@ public class TiranoDePedraEntity extends Monster {
                 }
             }
         }
-        if (t >= 56) endAttack(55);
+        if (t >= 44) endAttack(22);
     }
 
     // ----------------------------------------------------------------- rugido
     private void startRoar(boolean phaseTransition) {
         setState(STATE_ROAR);
         this.getNavigation().stop();
-        this.roarCooldown = 500;
+        this.roarCooldown = 280;
         this.playSound(SoundEvents.WARDEN_ROAR, 3.0F, 0.45F);
         this.playSound(SoundEvents.RAVAGER_ROAR, 2.6F, 0.4F);
     }
 
     private void tickRoar(int t) {
         this.getNavigation().stop();
-        if (t == 28) {
+        if (t == 20) {
             for (LivingEntity e : nearbyLiving(9.5D)) {
                 Vec3 away = e.position().subtract(this.position());
                 double d = Math.max(1.0D, away.horizontalDistance());
@@ -568,7 +602,7 @@ public class TiranoDePedraEntity extends Monster {
                 spawnGroundDebris(server, 4.0D, 40);
             }
         }
-        if (t >= 66) endAttack(35);
+        if (t >= 48) endAttack(14);
     }
 
     // --------------------------------------------------------------- investida
@@ -579,21 +613,21 @@ public class TiranoDePedraEntity extends Monster {
     }
 
     private void tickCharge(int t) {
-        if (t < 38) {
+        if (t < 27) {
             // Telegraph: raspa a pata no chao, cabeca baixa, mira travando
             this.getNavigation().stop();
-            faceTargetSlowly(1.8F);
+            faceTargetSlowly(2.6F);
             if (t % 10 == 0 && this.level() instanceof ServerLevel server) {
                 spawnGroundDebris(server, 2.0D, 12);
             }
-            if (t == 37) {
+            if (t == 26) {
                 this.chargeDir = Vec3.directionFromRotation(0, this.getYRot());
                 this.playSound(SoundEvents.RAVAGER_ROAR, 2.4F, 0.5F);
             }
             return;
         }
-        if (t <= 66) {
-            double speed = this.isEnraged() ? 0.95D : 0.80D;
+        if (t <= 50) {
+            double speed = this.isEnraged() ? 1.12D : 0.96D;
             this.setDeltaMovement(this.chargeDir.x * speed,
                     this.getDeltaMovement().y, this.chargeDir.z * speed);
             if (t % 3 == 0) {
@@ -619,7 +653,7 @@ public class TiranoDePedraEntity extends Monster {
             }
             return;
         }
-        if (t >= 94) endAttack(55);
+        if (t >= 68) endAttack(20);
     }
 
     // ------------------------------------------------------------------ pisao
@@ -631,8 +665,8 @@ public class TiranoDePedraEntity extends Monster {
 
     private void tickStomp(int t) {
         this.getNavigation().stop();
-        if (t < 16) faceTargetSlowly(1.3F); // direcao trava no delay final
-        if (t == 24) {
+        if (t < 11) faceTargetSlowly(2.0F); // direcao trava no delay final
+        if (t == 17) {
             this.playSound(SoundEvents.GENERIC_EXPLODE, 1.8F, 0.6F);
             this.playSound(SoundEvents.ANVIL_LAND, 1.8F, 0.5F);
             if (this.level() instanceof ServerLevel server) {
@@ -651,7 +685,7 @@ public class TiranoDePedraEntity extends Monster {
                 }
             }
         }
-        if (t >= 54) endAttack(42);
+        if (t >= 40) endAttack(16);
     }
 
     // ---------------------------------------------------------------- helpers
@@ -662,7 +696,7 @@ public class TiranoDePedraEntity extends Monster {
         float desired = (float) Math.toDegrees(Math.atan2(-to.x, to.z));
         float delta = Mth.wrapDegrees(desired - this.getYRot());
         // Proporcional: chega suave na mira, sem tranco
-        this.setYRot(this.getYRot() + Mth.clamp(delta * 0.30F, -maxDeg, maxDeg));
+        this.setYRot(this.getYRot() + Mth.clamp(delta * 0.45F, -maxDeg, maxDeg));
     }
 
     /**
@@ -738,16 +772,42 @@ public class TiranoDePedraEntity extends Monster {
         int state = getAttackState();
         int t = getAttackTicks();
         // Poeira nos pes durante telegraphs + fumaca da boca na fase 2
-        boolean telegraph = (state == STATE_BITE && t < 26)
-                || (state == STATE_TAIL && t < 28)
-                || (state == STATE_LEAP && t < 34)
-                || (state == STATE_CHARGE && t < 38)
-                || (state == STATE_STOMP && t < 24);
+        boolean telegraph = (state == STATE_BITE && t < 19)
+                || (state == STATE_TAIL && t < 21)
+                || (state == STATE_LEAP && t < 25)
+                || (state == STATE_CHARGE && t < 27)
+                || (state == STATE_STOMP && t < 17);
         if (telegraph && this.random.nextFloat() < 0.6F) {
             double a = this.random.nextDouble() * Math.PI * 2;
             this.level().addParticle(ParticleTypes.POOF,
                     this.getX() + Math.cos(a) * 2.2D, this.getY() + 0.15D,
                     this.getZ() + Math.sin(a) * 2.2D, 0, 0.03D, 0);
+        }
+        // Olhos pegando fogo: chamas saindo dos dois olhos o tempo todo
+        // (mais intensas na fase 2 e no rugido da entrada)
+        if (state != STATE_DYING && state != STATE_SLEEPING) {
+            Vec3 lookE = Vec3.directionFromRotation(0, this.getYRot());
+            Vec3 sideE = new Vec3(-lookE.z, 0, lookE.x);
+            int eyeFlames = this.isEnraged() || state == STATE_INTRO ? 3 : 2;
+            for (int i = 0; i < eyeFlames; i++) {
+                if (this.random.nextFloat() < 0.75F) {
+                    double sgn = this.random.nextBoolean() ? 1.0D : -1.0D;
+                    double ex = this.getX() + lookE.x * 3.55D + sideE.x * 0.82D * sgn;
+                    double ez = this.getZ() + lookE.z * 3.55D + sideE.z * 0.82D * sgn;
+                    double ey = this.getY() + 4.35D + this.random.nextDouble() * 0.25D;
+                    this.level().addParticle(ParticleTypes.FLAME, ex, ey, ez,
+                            -lookE.x * 0.02D + sideE.x * 0.02D * sgn,
+                            0.055D + this.random.nextDouble() * 0.04D,
+                            -lookE.z * 0.02D + sideE.z * 0.02D * sgn);
+                    if (this.random.nextFloat() < 0.4F) {
+                        this.level().addParticle(ParticleTypes.SMALL_FLAME, ex, ey + 0.15D, ez,
+                                0, 0.08D, 0);
+                    }
+                    if (this.random.nextFloat() < 0.25F) {
+                        this.level().addParticle(ParticleTypes.LAVA, ex, ey, ez, 0, 0.02D, 0);
+                    }
+                }
+            }
         }
         if (this.isEnraged() && this.random.nextFloat() < 0.35F) {
             Vec3 look = Vec3.directionFromRotation(0, this.getYRot());
@@ -812,6 +872,11 @@ public class TiranoDePedraEntity extends Monster {
         super.addAdditionalSaveData(tag);
         tag.putBoolean("DinobossDying", getAttackState() == STATE_DYING);
         tag.putBoolean("DinobossEnraged", this.phaseTwoTriggered);
+        tag.putBoolean("DinobossArenaBoss", this.arenaBoss);
+        tag.putBoolean("DinobossSleeping", getAttackState() == STATE_SLEEPING);
+        if (this.arenaHome != null) {
+            tag.putLong("DinobossArenaHome", this.arenaHome.asLong());
+        }
     }
 
     @Override
@@ -820,6 +885,15 @@ public class TiranoDePedraEntity extends Monster {
         this.phaseTwoTriggered = tag.getBoolean("DinobossEnraged");
         if (this.phaseTwoTriggered) {
             this.entityData.set(DATA_ENRAGED, true);
+        }
+        this.arenaBoss = tag.getBoolean("DinobossArenaBoss");
+        if (tag.contains("DinobossArenaHome")) {
+            this.arenaHome = BlockPos.of(tag.getLong("DinobossArenaHome"));
+        }
+        if (tag.getBoolean("DinobossSleeping")) {
+            setState(STATE_SLEEPING);
+            this.setNoAi(true);
+            this.bossBar.removeAllPlayers();
         }
         if (tag.getBoolean("DinobossDying")) {
             setState(STATE_DYING);
@@ -909,6 +983,102 @@ public class TiranoDePedraEntity extends Monster {
             }
         } else if (t >= DEATH_TICKS + 20) {
             this.discard(); // seguranca
+        }
+    }
+
+    // ------------------------------------------------------------- arena
+    public boolean isArenaBoss() {
+        return this.arenaBoss;
+    }
+
+    public boolean isSleeping() {
+        return getAttackState() == STATE_SLEEPING;
+    }
+
+    /** Coloca o boss para dormir no centro da arena, esperando o player. */
+    public void setupArenaBoss(BlockPos home) {
+        this.arenaBoss = true;
+        this.arenaHome = home;
+        resetToSleep();
+    }
+
+    /** Volta a dormir zerado (player morreu/desistiu: tenta de novo). */
+    public void resetToSleep() {
+        this.phaseTwoTriggered = false;
+        this.entityData.set(DATA_ENRAGED, false);
+        this.setHealth(this.getMaxHealth());
+        this.setTarget(null);
+        this.cooldown = 0;
+        this.roarCooldown = 0;
+        this.introRoared = false;
+        this.setNoAi(true);
+        this.setInvulnerable(false);
+        this.bossBar.removeAllPlayers();
+        this.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.37D);
+        if (this.arenaHome != null) {
+            this.teleportTo(this.arenaHome.getX() + 0.5D, this.arenaHome.getY(),
+                    this.arenaHome.getZ() + 0.5D);
+        }
+        setState(STATE_SLEEPING);
+    }
+
+    /** Player entrou na arena: levanta e ruge (cutscene), depois luta. */
+    public void startIntro(LivingEntity intruder) {
+        if (getAttackState() != STATE_SLEEPING) return;
+        this.introRoared = false;
+        this.setNoAi(true);
+        this.setTarget(intruder);
+        setState(STATE_INTRO);
+        sendCutscenePacket(true, INTRO_TICKS + 10);
+    }
+
+    private void tickIntro(int t) {
+        this.getNavigation().stop();
+        this.setDeltaMovement(0, Math.min(0.0D, this.getDeltaMovement().y), 0);
+        LivingEntity target = this.getTarget();
+        if (target != null && target.isAlive()) {
+            faceTargetSlowly(2.0F);
+        }
+        if (t == 34 && !this.introRoared) {
+            this.introRoared = true;
+            this.playSound(SoundEvents.WARDEN_ROAR, 3.2F, 0.45F);
+            this.playSound(SoundEvents.RAVAGER_ROAR, 2.8F, 0.4F);
+            if (this.level() instanceof ServerLevel server) {
+                Vec3 look = Vec3.directionFromRotation(0, this.getYRot());
+                server.sendParticles(ParticleTypes.SONIC_BOOM,
+                        this.getX() + look.x * 3.4D, this.getY() + 4.0D,
+                        this.getZ() + look.z * 3.4D, 1, 0, 0, 0, 0);
+                server.sendParticles(ParticleTypes.FLAME,
+                        this.getX() + look.x * 3.4D, this.getY() + 4.3D,
+                        this.getZ() + look.z * 3.4D, 26, 0.7D, 0.4D, 0.7D, 0.04D);
+                spawnGroundDebris(server, 4.2D, 55);
+            }
+        }
+        if (t >= INTRO_TICKS) {
+            this.setNoAi(false);
+            setState(STATE_IDLE);
+            this.cooldown = 8;
+            // Barra de boss aparece so quando a luta comeca de verdade
+            if (this.level() instanceof ServerLevel server) {
+                for (ServerPlayer player : server.players()) {
+                    if (player.distanceToSqr(this) <= 64.0D * 64.0D) {
+                        this.bossBar.addPlayer(player);
+                    }
+                }
+            }
+            sendCutscenePacket(false, 12);
+        }
+    }
+
+    private void sendCutscenePacket(boolean start, int durationTicks) {
+        if (!(this.level() instanceof ServerLevel server)) return;
+        DeathCutscenePacket packet = new DeathCutscenePacket(
+                this.getId(), durationTicks, start);
+        for (ServerPlayer player : server.players()) {
+            if (player.distanceToSqr(this) <= 48.0D * 48.0D) {
+                DinoBossMod.CHANNEL.send(
+                        PacketDistributor.PLAYER.with(() -> player), packet);
+            }
         }
     }
 }

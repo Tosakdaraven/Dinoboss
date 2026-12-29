@@ -7,6 +7,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderGuiEvent;
+import net.minecraftforge.client.event.RenderGuiOverlayEvent;
+import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
 import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -68,7 +70,7 @@ public class ClientCutscene {
         }
         // Olhar conduzido suavemente para o corpo do boss cremando.
         // Conforme ele vira po, o foco desce junto.
-        double focusHeight = boss.getBbHeight() * 0.55D;
+        double focusHeight = boss.getBbHeight() * 0.62D;
         Vec3 focus = boss.position().add(0, focusHeight, 0);
         Vec3 eye = mc.player.getEyePosition();
         Vec3 to = focus.subtract(eye);
@@ -88,6 +90,15 @@ public class ClientCutscene {
         if (progress > 0.01F) {
             // Zoom cinematografico leve
             event.setFOV(event.getFOV() * (1.0D - 0.20D * progress));
+        }
+    }
+
+    /** Nas cutscenes do mod a hotbar some (e volta no fim). */
+    @SubscribeEvent
+    public static void onRenderOverlay(RenderGuiOverlayEvent.Pre event) {
+        if (progress > 0.01F
+                && event.getOverlay().id().equals(VanillaGuiOverlay.HOTBAR.id())) {
+            event.setCanceled(true);
         }
     }
 

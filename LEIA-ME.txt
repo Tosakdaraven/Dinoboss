@@ -1,4 +1,4 @@
-DINO BOSS - TIRANO DE PEDRA v1.2.0 (Minecraft 1.20.1 Forge)
+DINO BOSS - TIRANO DE PEDRA v1.3.0 (Minecraft 1.20.1 Forge)
 ============================================================
 
 Boss dinossauro gigante estilo soulslike, 2500 de vida, barra de boss.
@@ -13,52 +13,48 @@ COMO GERAR O JAR NO GITHUB
    colando o conteudo de WORKFLOW-build.yml.txt
    (ou continue usando seu workflow atual, se ele ja compila
    projeto na raiz e pega o jar em build/libs).
-3. O jar gerado: dinoboss-1.20.1-1.2.0.jar
-   Apague o jar antigo (1.1.0) da pasta mods antes de testar.
+3. O jar gerado: dinoboss-1.20.1-1.3.0.jar
+   Apague o jar antigo (1.2.0) da pasta mods antes de testar.
 
-COMO INVOCAR
+A ARENA DO BOSS (novo na v1.3.0)
+- Ele aparece UMA vez no mundo, numa arena de 45x45 blocos de pedra
+  escura, paredes altas e UMA unica entrada.
+- Para a arena surgir: use o item "Pedra da Arena do Tirano"
+  (aba Ferramentas do criativo, ou receita: 8 tijolos de ardosiabissal
+  em volta de 1 lingote de netherite). A arena e construida na sua
+  frente, com a entrada virada para voce, e o boss dormindo no centro.
+  So existe uma arena por mundo; usar o item de novo mostra onde ela fica.
+- Ao entrar na arena: cutscene dele se levantando e rugindo para voce,
+  o portao de pedra fecha a entrada e ninguem sai ate matar o boss
+  ou morrer (pular a parede/perola/elytra puxa de volta para dentro).
+- Se voce morrer, a entrada abre e ele volta a dormir zerado para
+  tentar de novo. Se matar, a entrada abre e ele nao volta mais.
+- Emergencia/desistir: usar a Pedra da Arena dentro da luta te tira
+  da arena e reseta a luta (se mais gente estiver lutando, a luta
+  continua para eles).
+- Nas cutscenes (entrada e morte) a hotbar some e volta no fim.
+
+COMO INVOCAR (fora da arena, para testar)
 - Ovo gerador no criativo (aba Ovos Geradores):
   "Ovo Gerador de Tirano de Pedra"
 - Ou comando: /summon dinoboss:tirano_de_pedra
 
-O QUE MUDOU NA v1.2.0
-- Pernas um pouquinho mais longas e articuladas (coxa, joelho,
-  canela, tornozelo e pe com dedos), corpo um pouco mais alto e
-  hitbox acompanhando (2.2 x 4.25), sem mudar o alcance dos golpes.
-- Andar refeito com ciclo de passada por fases, estilo Fossils and
-  Archeology / Alex's Mobs: cada passo tem apoio com o pe plantado
-  empurrando o corpo (sem patinar, sincronizado com a velocidade),
-  saida pelos dedos, joelho dobrando no balanco e pe plantando de
-  novo. Peso do corpo transfere para a perna de apoio, quadril
-  balanca, cauda contra-balanca com atraso e a cabeca estabiliza.
-- Todo o resto igual a v1.1.0: ataques, delay, hitbox justa dos
-  golpes, morte cremando com cutscene e sem drops.
+O QUE MUDOU NA v1.3.0
+- Ataques bem mais rapidos e focados no player: preparacao, delay e
+  recuperacao menores, persegue mais rapido, vira para voce mais
+  rapido e escolhe o golpe pela sua posicao com mais frequencia.
+  O alcance justo dos golpes continua igual (desviar funciona).
+- Um pouquinho maior de tamanho (modelo e hitbox proporcionais).
+- Garras das maos e dos pes afiadas e pontiagudas, sem unha quadrada.
+- Olhos pegando fogo: chamas saindo dos dois olhos o tempo todo,
+  mais intensas na fase 2 e no rugido da entrada.
+- Arena 45x45 com entrada unica que fecha durante a luta, boss
+  dormindo no centro e cutscene de entrada (levanta e ruge).
+- Hotbar escondida durante as cutscenes.
+- Todo o resto igual: andar em fases, morte cremando com cutscene,
+  sem drops e sem XP.
 
-O QUE MUDOU NA v1.1.0
-- Movimentacao fluida soulslike: animacao suavizada entre frames,
-  anda mexendo uma perna por vez com peso do corpo, cauda com atraso,
-  cabeca estabilizada e viradas com inercia.
-- Hitbox justa (2.2 x 3.9) e golpes so acertam na area real:
-  mordida so na frente da boca, rabada so no arco da cauda, pisao so
-  embaixo da pata, onda so no anel. Desviar funciona de verdade.
-- Leve delay de leitura antes de cada golpe sair (a direcao trava,
-  entao da para sair da frente) e pausa entre um golpe e outro.
-- Modelo 3D mais polido: mais placas e espinhos, focinho em camadas,
-  dentes completos, garras maiores e textura de pedra com rachaduras.
-- Ao matar NAO ganha nada: sem diamante, sem maca, sem itens, sem XP.
-- Morte com cutscene: ele tomba, crema queimando de dentro pra fora
-  e vira po subindo ao vento ate desaparecer. Quem estiver perto ve
-  barras de cinema, olhar conduzido e leve zoom; quando ele some,
-  a cutscene acaba e o controle volta. Quem esta longe nao e afetado.
-
-ATAQUES (preparacao + delay + recuperacao, sem destruir blocos)
-- Mordida: avanco de cabeca com a boca aberta, dano alto.
-- Rabada: gira 360 graus com a cauda, empurrao forte.
-- Salto com impacto: pula no alvo e pousa gerando onda de impacto
-  em anel que se expande (pular na hora certa esquiva do anel).
-- Rugido: empurra, deixa lento e fraco quem estiver perto.
-- Investida: raspa a pata no chao, corre em linha reta;
-  se bater na parede fica ATORDOADO e toma 50% a mais de dano.
-- Pisao: levanta a perna e esmaga quem estiver embaixo da pata.
-- Fase 2 (abaixo de 50% de vida): rugido de transicao, olhos e boca
-  brilham mais, fica mais rapido, agressivo e bate mais forte.
+ATAQUES (preparacao + delay curto + recuperacao, sem destruir blocos)
+- Mordida, rabada 360, salto com onda de impacto, rugido que empurra
+  e enfraquece, investida (bate na parede = atordoado, toma +50%),
+  pisao. Fase 2 abaixo de 50% de vida: mais rapido e agressivo.

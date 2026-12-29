@@ -1,5 +1,6 @@
 package com.jason.dinoboss;
 
+import com.jason.dinoboss.arena.ArenaStoneItem;
 import com.jason.dinoboss.entity.TiranoDePedraEntity;
 import com.jason.dinoboss.network.DeathCutscenePacket;
 import net.minecraft.resources.ResourceLocation;
@@ -32,7 +33,7 @@ public class DinoBossMod {
     public static final RegistryObject<EntityType<TiranoDePedraEntity>> TIRANO_DE_PEDRA =
             ENTITIES.register("tirano_de_pedra", () -> EntityType.Builder
                     .of(TiranoDePedraEntity::new, MobCategory.MONSTER)
-                    .sized(2.2F, 4.25F) // hitbox justa; altura acompanha as pernas mais longas da v1.2.0
+                    .sized(2.45F, 4.7F) // v1.3.0: um pouquinho maior (modelo x1.12)
                     .clientTrackingRange(12)
                     .updateInterval(2)
                     .fireImmune()
@@ -43,7 +44,11 @@ public class DinoBossMod {
                     TIRANO_DE_PEDRA, 0x2E3B37, 0xFF7A00,
                     new Item.Properties()));
 
-    /** Canal para a cutscene da cremacao (servidor -> cliente). */
+    public static final RegistryObject<Item> ARENA_STONE =
+            ITEMS.register("pedra_da_arena", () -> new ArenaStoneItem(
+                    new Item.Properties().stacksTo(1)));
+
+    /** Canal para as cutscenes (servidor -> cliente). */
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(MODID, "main"), () -> "1", "1"::equals, "1"::equals);
 
@@ -65,6 +70,9 @@ public class DinoBossMod {
     private void onCreativeTab(BuildCreativeModeTabContentsEvent event) {
         if (event.getTabKey() == CreativeModeTabs.SPAWN_EGGS) {
             event.accept(TIRANO_SPAWN_EGG);
+        }
+        if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
+            event.accept(ARENA_STONE);
         }
     }
 }

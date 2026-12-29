@@ -18,12 +18,14 @@ public class TiranoRenderer extends MobRenderer<TiranoDePedraEntity, TiranoModel
             new ResourceLocation("dinoboss", "textures/entity/tirano_de_pedra_glow.png");
 
     public TiranoRenderer(EntityRendererProvider.Context context) {
-        super(context, new TiranoModel(context.bakeLayer(TiranoModel.LAYER)), 1.9F);
+        super(context, new TiranoModel(context.bakeLayer(TiranoModel.LAYER)), 2.15F);
         this.addLayer(new GlowLayer(this));
     }
 
     @Override
     protected void scale(TiranoDePedraEntity entity, PoseStack poseStack, float partialTick) {
+        // v1.3.0: um pouquinho maior de tamanho
+        poseStack.scale(1.12F, 1.12F, 1.12F);
         // No fim da cremacao o corpo se desfaz: encolhe virando po
         if (entity.getAttackState() == TiranoDePedraEntity.STATE_DYING) {
             float t = entity.getAttackTicks() + partialTick;

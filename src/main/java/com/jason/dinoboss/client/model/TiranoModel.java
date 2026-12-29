@@ -194,11 +194,17 @@ public class TiranoModel extends EntityModel<TiranoDePedraEntity> {
         PartDefinition arm = body.addOrReplaceChild(armName, CubeListBuilder.create()
                         .texOffs(170, 90).addBox(-3, 0, -3, 6, 14, 7),
                 PartPose.offset(x, -12, -12));
-        arm.addOrReplaceChild(forearmName, CubeListBuilder.create()
-                        .texOffs(200, 90).addBox(-2.5F, 0, -2.5F, 5, 12, 6)
-                        .texOffs(240, 0).addBox(-2, 11, -6, 2, 4, 3)
-                        .texOffs(240, 0).addBox(1, 11, -6, 2, 4, 3),
-                PartPose.offset(0, 14, 0));
+        // Garras das maos afiadas: camadas cada vez menores e mais
+        // baixas, terminando em ponta (nada de unha quadrada)
+        CubeListBuilder forearm = CubeListBuilder.create()
+                .texOffs(200, 90).addBox(-2.5F, 0, -2.5F, 5, 12, 6);
+        for (int claw = 0; claw < 2; claw++) {
+            float cx = claw == 0 ? -2.0F : 1.0F;
+            forearm.texOffs(240, 0).addBox(cx, 10.5F, -5.5F, 2, 3.5F, 3)
+                    .texOffs(240, 0).addBox(cx + 0.3F, 12.0F, -7.5F, 1.4F, 2.4F, 2.4F)
+                    .texOffs(240, 0).addBox(cx + 0.6F, 13.2F, -9.2F, 0.8F, 1.4F, 2.0F);
+        }
+        arm.addOrReplaceChild(forearmName, forearm, PartPose.offset(0, 14, 0));
     }
 
     private static void addLeg(PartDefinition root, String legName, String shinName,
@@ -224,11 +230,19 @@ public class TiranoModel extends EntityModel<TiranoDePedraEntity> {
                 .texOffs(90, 90).addBox(-7, 0, -14, 14, 6, 20)
                 // metatarso elevado: o pe apoia nos dedos, nao na sola toda
                 .texOffs(90, 90).addBox(-6, -3, -4, 12, 4, 10);
+        // Garras dos pes afiadas e curvas: base grossa, meio menor e
+        // ponta fina descendo para frente (sem unha quadrada)
         for (int i = 0; i < 3; i++) {
-            foot.texOffs(240, 0).addBox(-6 + i * 5, 1, -20, 3, 4, 6);
+            float cx = -6 + i * 5;
+            foot.texOffs(240, 0).addBox(cx, 0.5F, -19, 3.4F, 4.5F, 5)
+                    .texOffs(240, 0).addBox(cx + 0.4F, 1.2F, -23, 2.6F, 3.4F, 4)
+                    .texOffs(240, 0).addBox(cx + 0.8F, 2.2F, -26.2F, 1.7F, 2.2F, 3.4F)
+                    .texOffs(240, 0).addBox(cx + 1.15F, 3.4F, -28.8F, 0.9F, 1.2F, 2.8F);
         }
-        // garra traseira
-        foot.texOffs(240, 0).addBox(-2, 1, 5, 3, 3, 4);
+        // garra traseira tambem pontiaguda
+        foot.texOffs(240, 0).addBox(-2, 1, 5, 3, 3, 3.5F)
+                .texOffs(240, 0).addBox(-1.5F, 1.8F, 8.2F, 2, 2, 2.8F)
+                .texOffs(240, 0).addBox(-1.1F, 2.8F, 10.6F, 1.1F, 1.2F, 2.2F);
         shin.addOrReplaceChild(footName, foot, PartPose.offset(0, 17, -2));
     }
 
@@ -436,10 +450,10 @@ public class TiranoModel extends EntityModel<TiranoDePedraEntity> {
         // --- poses dos ataques: preparacao -> delay de leitura -> golpe
         //     -> recuperacao (tudo com easing, sem corte)
         if (state == TiranoDePedraEntity.STATE_BITE) {
-            float windup = ease(t, 0, 20);
-            float hold = ease(t, 20, 26);
-            float strike = ease(t, 26, 31);
-            float recover = ease(t, 38, 60);
+            float windup = ease(t, 0, 14);
+            float hold = ease(t, 14, 19);
+            float strike = ease(t, 19, 23);
+            float recover = ease(t, 27, 44);
             float pose = windup * (1.0F - strike);
             float tremble = Mth.sin(t * 2.4F) * 0.012F * hold * (1.0F - strike);
             head.xRot += -0.55F * pose + 0.65F * strike * (1.0F - recover) + tremble;
@@ -447,12 +461,12 @@ public class TiranoModel extends EntityModel<TiranoDePedraEntity> {
             body.xRot += -0.14F * pose + 0.18F * strike * (1.0F - recover);
             root.y += 3.0F * pose;
             jaw.xRot += 0.95F * pose - 0.08F * strike;
-            if (t > 33 && t < 50) {
+            if (t > 24 && t < 36) {
                 head.yRot += Mth.sin(t * 1.3F) * 0.13F * (1.0F - recover);
             }
         } else if (state == TiranoDePedraEntity.STATE_TAIL) {
-            float windup = ease(t, 0, 22);
-            float spin = ease(t, 28, 34) * (1.0F - ease(t, 48, 64));
+            float windup = ease(t, 0, 16);
+            float spin = ease(t, 21, 26) * (1.0F - ease(t, 36, 48));
             body.yRot += 0.55F * windup * (1.0F - spin);
             body.zRot += 0.16F * spin;
             root.y += 2.5F * windup * (1.0F - spin) + 1.5F * spin;
@@ -463,11 +477,11 @@ public class TiranoModel extends EntityModel<TiranoDePedraEntity> {
             tail4.yRot += -0.60F * curl;
             tail1.xRot += -0.08F * spin;
             tail2.xRot += -0.05F * spin;
-            jaw.xRot += 0.35F * spin + 0.25F * ease(t, 52, 68);
+            jaw.xRot += 0.35F * spin + 0.25F * ease(t, 40, 52);
             head.xRot += 0.20F * windup;
         } else if (state == TiranoDePedraEntity.STATE_LEAP) {
-            float crouch = ease(t, 0, 28);
-            float air = ease(t, 34, 42);
+            float crouch = ease(t, 0, 20);
+            float air = ease(t, 25, 32);
             root.y += 7.0F * crouch * (1.0F - air);
             body.xRot += 0.28F * crouch * (1.0F - air) - 0.22F * air;
             legLeft.xRot += -0.55F * crouch * (1.0F - air) + 0.45F * air;
@@ -480,7 +494,7 @@ public class TiranoModel extends EntityModel<TiranoDePedraEntity> {
             armLeft.xRot += 0.70F * air;
             armRight.xRot += 0.70F * air;
         } else if (state == TiranoDePedraEntity.STATE_SHOCKWAVE) {
-            float land = 1.0F - ease(t, 0, 28);
+            float land = 1.0F - ease(t, 0, 20);
             root.y += 6.0F * land;
             body.xRot += 0.30F * land;
             legLeft.xRot += -0.45F * land;
@@ -488,10 +502,10 @@ public class TiranoModel extends EntityModel<TiranoDePedraEntity> {
             shinLeft.xRot += 0.70F * land;
             shinRight.xRot += 0.70F * land;
             head.xRot += 0.35F * land;
-            jaw.xRot += 0.45F * land + 0.20F * ease(t, 28, 52);
+            jaw.xRot += 0.45F * land + 0.20F * ease(t, 20, 40);
             tail1.xRot += 0.35F * land;
         } else if (state == TiranoDePedraEntity.STATE_ROAR) {
-            float up = ease(t, 0, 24) * (1.0F - ease(t, 44, 66));
+            float up = ease(t, 0, 17) * (1.0F - ease(t, 32, 48));
             head.xRot += -0.75F * up;
             neck.xRot += -0.35F * up;
             body.xRot += -0.20F * up;
@@ -503,8 +517,8 @@ public class TiranoModel extends EntityModel<TiranoDePedraEntity> {
             root.y += -1.5F * up + Mth.sin(t * 2.0F) * 0.5F * up;
             head.yRot += Mth.sin(t * 1.6F) * 0.06F * up;
         } else if (state == TiranoDePedraEntity.STATE_CHARGE) {
-            if (t < 38) {
-                float windup = ease(t, 0, 18);
+            if (t < 27) {
+                float windup = ease(t, 0, 13);
                 body.xRot += 0.22F * windup;
                 head.xRot += 0.38F * windup;
                 neck.xRot += 0.20F * windup;
@@ -514,7 +528,7 @@ public class TiranoModel extends EntityModel<TiranoDePedraEntity> {
                 legRight.xRot += Mth.sin(t * 0.8F) * 0.65F * windup;
                 shinRight.xRot += Math.max(0.0F, Mth.cos(t * 0.8F)) * 0.7F * windup;
                 tail1.yRot += Mth.sin(t * 0.45F) * 0.16F * windup;
-            } else if (t <= 66) {
+            } else if (t <= 50) {
                 float gallop = ageInTicks * 0.8F;
                 body.xRot += 0.32F;
                 head.xRot += 0.25F;
@@ -534,24 +548,24 @@ public class TiranoModel extends EntityModel<TiranoDePedraEntity> {
                 tail3.yRot *= 0.3F;
                 tail4.yRot *= 0.3F;
             } else {
-                float recover = 1.0F - ease(t, 66, 94);
+                float recover = 1.0F - ease(t, 50, 68);
                 body.xRot += 0.15F * recover;
                 jaw.xRot += 0.45F * recover;
                 head.xRot += 0.20F * recover;
             }
         } else if (state == TiranoDePedraEntity.STATE_STOMP) {
-            float raise = ease(t, 0, 18);
-            float slam = ease(t, 24, 27);
+            float raise = ease(t, 0, 13);
+            float slam = ease(t, 17, 20);
             float pose = raise * (1.0F - slam);
-            float tremble = Mth.sin(t * 2.6F) * 0.02F * ease(t, 18, 24) * (1.0F - slam);
+            float tremble = Mth.sin(t * 2.6F) * 0.02F * ease(t, 13, 17) * (1.0F - slam);
             legRight.xRot += -1.15F * pose + tremble
-                    + 0.12F * slam * (1.0F - ease(t, 34, 54));
+                    + 0.12F * slam * (1.0F - ease(t, 25, 40));
             shinRight.xRot += 0.55F * pose;
-            body.zRot += 0.14F * pose - 0.10F * slam * (1.0F - ease(t, 34, 54));
-            body.xRot += -0.10F * pose + 0.16F * slam * (1.0F - ease(t, 34, 54));
-            root.y += -1.0F * pose + 2.5F * slam * (1.0F - ease(t, 34, 54));
+            body.zRot += 0.14F * pose - 0.10F * slam * (1.0F - ease(t, 25, 40));
+            body.xRot += -0.10F * pose + 0.16F * slam * (1.0F - ease(t, 25, 40));
+            root.y += -1.0F * pose + 2.5F * slam * (1.0F - ease(t, 25, 40));
             jaw.xRot += 0.40F * pose;
-            head.xRot += -0.15F * pose + 0.25F * slam * (1.0F - ease(t, 34, 54));
+            head.xRot += -0.15F * pose + 0.25F * slam * (1.0F - ease(t, 25, 40));
         } else if (state == TiranoDePedraEntity.STATE_STUNNED) {
             float sway = Mth.sin(ageInTicks * 0.11F) * 0.16F;
             head.xRot += 0.62F;
@@ -563,6 +577,62 @@ public class TiranoModel extends EntityModel<TiranoDePedraEntity> {
             armLeft.zRot += 0.45F;
             armRight.zRot -= 0.45F;
             root.y += 2.0F;
+        } else if (state == TiranoDePedraEntity.STATE_SLEEPING) {
+            // Dormindo deitado no centro da arena: corpo baixo, cabeca
+            // no chao, pernas dobradas, cauda enrolada, respirando devagar
+            float sleepBreath = Mth.sin(ageInTicks * 0.028F) * 0.018F;
+            root.y += 13.0F;
+            body.xRot += 0.30F + sleepBreath;
+            body.zRot += 0.10F;
+            neck.xRot += 0.55F + sleepBreath * 1.5F;
+            head.xRot += 0.48F;
+            head.zRot += 0.16F;
+            jaw.xRot = 0.02F;
+            legLeft.xRot += -0.95F;
+            legRight.xRot += -0.75F;
+            shinLeft.xRot += 1.35F;
+            shinRight.xRot += 1.15F;
+            footLeft.xRot += -0.35F;
+            footRight.xRot += -0.25F;
+            armLeft.xRot += 0.55F;
+            armRight.xRot += 0.40F;
+            forearmLeft.xRot += -0.25F;
+            forearmRight.xRot += -0.35F;
+            tail1.yRot += 0.55F;
+            tail2.yRot += 0.60F;
+            tail3.yRot += 0.65F;
+            tail4.yRot += 0.70F;
+            tail1.xRot += 0.22F;
+        } else if (state == TiranoDePedraEntity.STATE_INTRO) {
+            // Cutscene de entrada: levanta do sono, encara o player e
+            // ruge com os olhos pegando fogo
+            float rise = ease(t, 4, 34);
+            float roar = ease(t, 32, 42) * (1.0F - ease(t, 62, 78));
+            float down = 1.0F - rise;
+            root.y += 13.0F * down - 1.5F * roar;
+            body.xRot += 0.30F * down - 0.22F * roar;
+            body.zRot += 0.10F * down;
+            neck.xRot += 0.55F * down - 0.38F * roar;
+            head.xRot += 0.48F * down - 0.80F * roar;
+            head.zRot += 0.16F * down;
+            jaw.xRot += 0.02F * down + 1.10F * roar + 0.25F * rise * (1.0F - roar);
+            legLeft.xRot += -0.95F * down;
+            legRight.xRot += -0.75F * down;
+            shinLeft.xRot += 1.35F * down;
+            shinRight.xRot += 1.15F * down;
+            footLeft.xRot += -0.35F * down;
+            footRight.xRot += -0.25F * down;
+            armLeft.xRot += 0.55F * down - 0.55F * roar;
+            armRight.xRot += 0.40F * down - 0.55F * roar;
+            armLeft.zRot += 1.0F * roar;
+            armRight.zRot -= 1.0F * roar;
+            tail1.yRot += 0.55F * down + Mth.sin(t * 0.35F) * 0.18F * roar;
+            tail2.yRot += 0.60F * down + Mth.sin(t * 0.35F - 0.5F) * 0.20F * roar;
+            tail3.yRot += 0.65F * down + Mth.sin(t * 0.35F - 1.0F) * 0.22F * roar;
+            tail4.yRot += 0.70F * down + Mth.sin(t * 0.35F - 1.5F) * 0.24F * roar;
+            tail1.xRot += 0.22F * down - 0.12F * roar;
+            head.yRot += Mth.sin(t * 1.4F) * 0.05F * roar;
+            root.y += Mth.sin(t * 2.0F) * 0.45F * roar;
         } else if (state == TiranoDePedraEntity.STATE_DYING) {
             // Cremacao: tomba de lado, queima tremendo, depois afunda
             // e se desfaz em po (o encolhimento fica no renderer)
