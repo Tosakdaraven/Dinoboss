@@ -1,4 +1,4 @@
-DINO BOSS - TIRANO DE PEDRA v1.1.0 (Minecraft 1.20.1 Forge)
+DINO BOSS - TIRANO DE PEDRA v1.2.0 (Minecraft 1.20.1 Forge)
 ============================================================
 
 Boss dinossauro gigante estilo soulslike, 2500 de vida, barra de boss.
@@ -13,13 +13,26 @@ COMO GERAR O JAR NO GITHUB
    colando o conteudo de WORKFLOW-build.yml.txt
    (ou continue usando seu workflow atual, se ele ja compila
    projeto na raiz e pega o jar em build/libs).
-3. O jar gerado: dinoboss-1.20.1-1.1.0.jar
-   Apague o jar antigo (1.0.0) da pasta mods antes de testar.
+3. O jar gerado: dinoboss-1.20.1-1.2.0.jar
+   Apague o jar antigo (1.1.0) da pasta mods antes de testar.
 
 COMO INVOCAR
 - Ovo gerador no criativo (aba Ovos Geradores):
   "Ovo Gerador de Tirano de Pedra"
 - Ou comando: /summon dinoboss:tirano_de_pedra
+
+O QUE MUDOU NA v1.2.0
+- Pernas um pouquinho mais longas e articuladas (coxa, joelho,
+  canela, tornozelo e pe com dedos), corpo um pouco mais alto e
+  hitbox acompanhando (2.2 x 4.25), sem mudar o alcance dos golpes.
+- Andar refeito com ciclo de passada por fases, estilo Fossils and
+  Archeology / Alex's Mobs: cada passo tem apoio com o pe plantado
+  empurrando o corpo (sem patinar, sincronizado com a velocidade),
+  saida pelos dedos, joelho dobrando no balanco e pe plantando de
+  novo. Peso do corpo transfere para a perna de apoio, quadril
+  balanca, cauda contra-balanca com atraso e a cabeca estabiliza.
+- Todo o resto igual a v1.1.0: ataques, delay, hitbox justa dos
+  golpes, morte cremando com cutscene e sem drops.
 
 O QUE MUDOU NA v1.1.0
 - Movimentacao fluida soulslike: animacao suavizada entre frames,

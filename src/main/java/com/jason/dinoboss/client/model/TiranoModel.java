@@ -92,7 +92,7 @@ public class TiranoModel extends EntityModel<TiranoDePedraEntity> {
             bodyCubes.texOffs(192, 16).addBox(11, -23, z + 1, 4, 6, 5);
         }
         PartDefinition body = root.addOrReplaceChild("body", bodyCubes,
-                PartPose.offset(0, -34, 2));
+                PartPose.offset(0, -40, 2));
 
         // ------------------------------------------------------------ pescoco/cabeca
         PartDefinition neck = body.addOrReplaceChild("neck", CubeListBuilder.create()
@@ -203,23 +203,33 @@ public class TiranoModel extends EntityModel<TiranoDePedraEntity> {
 
     private static void addLeg(PartDefinition root, String legName, String shinName,
                                String footName, int x) {
+        // Perna longa e articulada (v1.2.0): coxa musculosa, joelho,
+        // canela afunilando, tornozelo e pe digitigrado com dedos.
+        // Pivo do quadril 6px mais alto que na v1.1.0 (perna mais longa,
+        // corpo acompanha) e o pe continua plantando no chao (y=24).
         PartDefinition leg = root.addOrReplaceChild(legName, CubeListBuilder.create()
-                        .texOffs(150, 40).addBox(-8, -8, -9, 16, 24, 20)
-                        // placa da coxa e joelho de pedra
-                        .texOffs(192, 16).addBox(-9, -6, -11, 18, 9, 5)
-                        .texOffs(192, 16).addBox(-7, 10, -12, 14, 7, 5),
-                PartPose.offset(x, -36, 6));
+                        .texOffs(150, 40).addBox(-8, -8, -9, 16, 27, 20)
+                        // placa da coxa, musculo traseiro e joelho de pedra
+                        .texOffs(192, 16).addBox(-9, -6, -11, 18, 10, 5)
+                        .texOffs(150, 40).addBox(-7, 2, 8, 14, 16, 6)
+                        .texOffs(192, 16).addBox(-7, 13, -12, 14, 8, 5),
+                PartPose.offset(x, -42, 6));
         PartDefinition shin = leg.addOrReplaceChild(shinName, CubeListBuilder.create()
-                        .texOffs(150, 90).addBox(-6, 0, -6, 12, 16, 13),
-                PartPose.offset(0, 16, 2));
+                        .texOffs(150, 90).addBox(-6, 0, -6, 12, 19, 13)
+                        // panturrilha e tornozelo mais fino (articulacao visivel)
+                        .texOffs(150, 90).addBox(-5, 1, 4, 10, 11, 5)
+                        .texOffs(192, 16).addBox(-5, 15, -7, 10, 5, 4),
+                PartPose.offset(0, 19, 2));
         CubeListBuilder foot = CubeListBuilder.create()
-                .texOffs(90, 90).addBox(-7, 0, -14, 14, 6, 20);
+                .texOffs(90, 90).addBox(-7, 0, -14, 14, 6, 20)
+                // metatarso elevado: o pe apoia nos dedos, nao na sola toda
+                .texOffs(90, 90).addBox(-6, -3, -4, 12, 4, 10);
         for (int i = 0; i < 3; i++) {
             foot.texOffs(240, 0).addBox(-6 + i * 5, 1, -20, 3, 4, 6);
         }
         // garra traseira
         foot.texOffs(240, 0).addBox(-2, 1, 5, 3, 3, 4);
-        shin.addOrReplaceChild(footName, foot, PartPose.offset(0, 14, -2));
+        shin.addOrReplaceChild(footName, foot, PartPose.offset(0, 17, -2));
     }
 
     // ------------------------------------------------------------------ animacao
@@ -237,6 +247,7 @@ public class TiranoModel extends EntityModel<TiranoDePedraEntity> {
             part.yRot = 0;
             part.zRot = 0;
         }
+        body.x = 0;
         root.y = 24.0F;
         root.xRot = 0;
         root.yRot = 0;
@@ -287,66 +298,137 @@ public class TiranoModel extends EntityModel<TiranoDePedraEntity> {
         }
     }
 
+    /**
+     * Um ciclo completo de passada de uma perna (fase 0..1):
+     * apoio (0 a 0,55) com o pe plantado empurrando o corpo, depois
+     * balanco (0,55 a 1): sai do chao pelos dedos, dobra joelho e
+     * tornozelo, avanca e planta o pe de novo. Devolve o peso de
+     * apoio (0..1) para o corpo transferir o peso para esta perna.
+     */
+    private float animateLeg(ModelPart thigh, ModelPart shin, ModelPart foot,
+                             float phase, float gait) {
+        final float stanceEnd = 0.55F;
+        final float hipAmp = 0.50F * gait;
+        float hip;
+        float knee;
+        float ankle;
+        float support;
+        if (phase < stanceEnd) {
+            // APOIO: pe plantado, quadril vai de frente para tras quase
+            // em velocidade constante (e o que nao deixa o pe patinar)
+            float s = phase / stanceEnd;
+            hip = Mth.lerp(s - 0.10F * Mth.sin(s * (float) Math.PI) * (1.0F - s),
+                    -hipAmp, hipAmp);
+            // Joelho: cede um pouco ao receber o peso, estica empurrando
+            knee = 0.10F + 0.16F * Mth.sin(Mth.clamp(s * 1.6F, 0.0F, 1.0F)
+                    * (float) Math.PI) * gait
+                    - 0.08F * ease(s, 0.7F, 1.0F) * gait;
+            // Tornozelo: pe plano no chao e, no fim, empurra com os dedos
+            ankle = -(hip + knee) + 0.55F * ease(s, 0.78F, 1.0F) * gait
+                    - 0.12F * (1.0F - ease(s, 0.0F, 0.18F)) * gait;
+            support = Mth.sin(Mth.clamp(s, 0.0F, 1.0F) * (float) Math.PI);
+        } else {
+            // BALANCO: levanta, dobra, avanca e prepara para plantar
+            float s = (phase - stanceEnd) / (1.0F - stanceEnd);
+            float swing = s * s * (3.0F - 2.0F * s);
+            hip = Mth.lerp(swing, hipAmp, -hipAmp);
+            // Joelho dobra forte no meio para o pe nao arrastar no chao
+            knee = 0.10F + (float) Math.pow(Mth.sin(s * (float) Math.PI), 1.3F)
+                    * 1.25F * gait;
+            // Dedos apontam para baixo ao sair, depois o pe nivela
+            // para plantar plano no toque seguinte
+            ankle = 0.45F * (1.0F - ease(s, 0.0F, 0.45F)) * gait
+                    - (hip + knee) * ease(s, 0.55F, 1.0F)
+                    - 0.10F * ease(s, 0.8F, 1.0F) * gait;
+            support = 0.0F;
+        }
+        thigh.xRot += hip;
+        shin.xRot += knee;
+        foot.xRot += ankle;
+        // Quadril gira de leve acompanhando a passada
+        thigh.yRot += Mth.sin(phase * 2.0F * (float) Math.PI) * 0.05F * gait;
+        return support;
+    }
+
     @Override
     public void setupAnim(TiranoDePedraEntity entity, float limbSwing, float limbSwingAmount,
                           float ageInTicks, float netHeadYaw, float headPitch) {
         resetPose();
         float amount = Mth.clamp(limbSwingAmount, 0.0F, 1.0F);
-        float walk = limbSwing * 0.5F;
+        float walk = limbSwing * 0.38F;
         boolean enraged = entity.isEnraged();
         float speedFactor = enraged ? 1.3F : 1.0F;
         int state = entity.getAttackState();
         // Tempo continuo do ataque (tick + fracao do frame): poses deslizam
         float t = entity.getAttackTicks() + (ageInTicks - Mth.floor(ageInTicks));
 
-        // --- base: respirar, andar uma perna por vez, peso do corpo
+        // --- base: respirar e andar com ciclo de passada por fases,
+        //     no estilo dos dinossauros bem animados (Fossils and
+        //     Archeology, Alex's Mobs): cada perna tem apoio (pe plantado
+        //     empurrando o corpo) e balanco (levanta, dobra o joelho,
+        //     avanca e planta de novo), uma de cada vez.
+        //
+        //     Pe sem patinar: o limbSwing do jogo avanca ~4 por bloco
+        //     andado. Com a perna longa e amplitude de quadril de
+        //     0,50 rad, um ciclo completo cobre ~4 blocos, entao a fase
+        //     avanca ~2*PI/(4*4) por unidade de limbSwing: o pe de apoio
+        //     anda para tras na mesma velocidade que o corpo vai para
+        //     frente, plantado no chao.
         float breathe = Mth.sin(ageInTicks * 0.055F * speedFactor) * 0.02F;
         body.xRot += 0.06F + breathe;
-        // Bob do corpo: desce quando as duas patas estao no chao,
-        // sobe empurrado pela perna de apoio
-        float bob = (0.5F - 0.5F * Mth.cos(walk * 2.0F)) * 1.7F * amount;
-        root.y += bob;
-        // Peso jogando de um lado pro outro, sobre a perna de apoio
-        body.zRot += Mth.sin(walk) * 0.065F * amount;
-        body.yRot += Mth.sin(walk) * 0.05F * amount;
-        body.xRot += Mth.sin(walk * 2.0F) * 0.025F * amount;
 
-        // Uma perna por vez: a que esta no ar dobra o joelho e levanta,
-        // a de apoio fica esticada empurrando o corpo
-        float liftLeft = Math.max(0.0F, Mth.sin(walk));
-        float liftRight = Math.max(0.0F, -Mth.sin(walk));
-        float legSwing = Mth.cos(walk) * 0.68F * amount;
-        legLeft.xRot += legSwing - liftLeft * 0.18F * amount;
-        legRight.xRot += -legSwing - liftRight * 0.18F * amount;
-        shinLeft.xRot += (float) Math.pow(liftLeft, 1.4F) * 1.05F * amount + 0.07F;
-        shinRight.xRot += (float) Math.pow(liftRight, 1.4F) * 1.05F * amount + 0.07F;
-        footLeft.xRot += -legSwing * 0.45F - shinLeft.xRot * 0.35F + liftLeft * 0.25F * amount;
-        footRight.xRot += legSwing * 0.45F - shinRight.xRot * 0.35F + liftRight * 0.25F * amount;
+        float gait = Mth.clamp(amount * 1.5F, 0.0F, 1.0F);
+        float cycle = walk / (2.0F * (float) Math.PI);
+        float phaseLeft = cycle - Mth.floor(cycle);
+        float phaseRight = phaseLeft + 0.5F;
+        if (phaseRight >= 1.0F) {
+            phaseRight -= 1.0F;
+        }
+        float stanceLeft = animateLeg(legLeft, shinLeft, footLeft, phaseLeft, gait);
+        float stanceRight = animateLeg(legRight, shinRight, footRight, phaseRight, gait);
 
-        // Bracinhos balancam contra as pernas
-        armLeft.xRot += -legSwing * 0.55F - 0.25F;
-        armRight.xRot += legSwing * 0.55F - 0.25F;
-        armLeft.zRot += 0.18F + Mth.sin(walk) * 0.04F * amount;
-        armRight.zRot -= 0.18F - Mth.sin(walk) * 0.04F * amount;
-        forearmLeft.xRot += -0.65F + Mth.sin(ageInTicks * 0.07F) * 0.08F;
-        forearmRight.xRot += -0.65F - Mth.sin(ageInTicks * 0.07F) * 0.08F;
+        // Peso do corpo: transfere para a perna de apoio (rola e desloca
+        // o quadril para o lado dela) e o corpo sobe/desce a cada passo:
+        // baixo no apoio duplo, alto empurrado pela perna esticada.
+        float weight = (stanceLeft - stanceRight) * gait;
+        body.zRot += weight * 0.075F;
+        body.x += weight * 1.6F;
+        body.yRot += Mth.sin(walk) * 0.055F * gait;
+        float bob = (0.5F - 0.5F * Mth.cos(walk * 2.0F)) * 1.9F * gait;
+        root.y += (bob * 0.7F - 0.65F) * gait;
+        body.xRot += Mth.sin(walk * 2.0F - 0.6F) * 0.028F * gait;
+        // Parado: balanco de peso bem leve, respirando (nunca estatua)
+        body.zRot += Mth.sin(ageInTicks * 0.021F) * 0.012F * (1.0F - gait);
+        body.x += Mth.sin(ageInTicks * 0.021F) * 0.5F * (1.0F - gait);
 
-        // Cauda acompanha com atraso de segmento em segmento (chicote suave)
+        // Bracinhos balancam contra a perna do mesmo lado
+        armLeft.xRot += Mth.sin(walk) * 0.38F * gait - 0.25F;
+        armRight.xRot += -Mth.sin(walk) * 0.38F * gait - 0.25F;
+        armLeft.zRot += 0.18F + Mth.sin(walk) * 0.05F * gait;
+        armRight.zRot -= 0.18F - Mth.sin(walk) * 0.05F * gait;
+        forearmLeft.xRot += -0.65F + Mth.sin(ageInTicks * 0.07F) * 0.08F
+                + Math.max(0.0F, Mth.sin(walk)) * 0.18F * gait;
+        forearmRight.xRot += -0.65F - Mth.sin(ageInTicks * 0.07F) * 0.08F
+                + Math.max(0.0F, -Mth.sin(walk)) * 0.18F * gait;
+
+        // Cauda contra-balanca o quadril, com atraso de segmento em
+        // segmento (chicote suave), e sobe/desce contra o bob do corpo
         float swayBase = ageInTicks * 0.065F * speedFactor;
-        tail1.xRot += -0.10F + Mth.sin(walk * 2.0F) * 0.03F * amount;
-        tail2.xRot += -0.06F;
-        tail3.xRot += 0.02F;
-        tail4.xRot += 0.08F;
-        tail1.yRot += Mth.sin(swayBase) * 0.09F + Mth.sin(walk - 0.4F) * 0.09F * amount;
-        tail2.yRot += Mth.sin(swayBase - 0.55F) * 0.12F + Mth.sin(walk - 0.9F) * 0.11F * amount;
-        tail3.yRot += Mth.sin(swayBase - 1.1F) * 0.14F + Mth.sin(walk - 1.4F) * 0.13F * amount;
-        tail4.yRot += Mth.sin(swayBase - 1.65F) * 0.16F + Mth.sin(walk - 1.9F) * 0.15F * amount;
+        tail1.xRot += -0.10F - Mth.sin(walk * 2.0F - 0.6F) * 0.045F * gait;
+        tail2.xRot += -0.06F - Mth.sin(walk * 2.0F - 1.1F) * 0.04F * gait;
+        tail3.xRot += 0.02F - Mth.sin(walk * 2.0F - 1.6F) * 0.035F * gait;
+        tail4.xRot += 0.08F - Mth.sin(walk * 2.0F - 2.1F) * 0.03F * gait;
+        tail1.yRot += Mth.sin(swayBase) * 0.09F - Mth.sin(walk - 0.5F) * 0.11F * gait;
+        tail2.yRot += Mth.sin(swayBase - 0.55F) * 0.12F - Mth.sin(walk - 1.0F) * 0.13F * gait;
+        tail3.yRot += Mth.sin(swayBase - 1.1F) * 0.14F - Mth.sin(walk - 1.5F) * 0.15F * gait;
+        tail4.yRot += Mth.sin(swayBase - 1.65F) * 0.16F - Mth.sin(walk - 2.0F) * 0.17F * gait;
 
         // Cabeca estabilizada: compensa o bob e o balanco do corpo
-        neck.xRot += -0.10F - Mth.sin(walk * 2.0F) * 0.03F * amount;
+        neck.xRot += -0.10F - Mth.sin(walk * 2.0F - 0.6F) * 0.04F * gait;
+        neck.zRot += -weight * 0.05F;
         head.yRot += Mth.clamp(netHeadYaw, -45.0F, 45.0F) * Mth.DEG_TO_RAD;
         head.xRot += Mth.clamp(headPitch, -30.0F, 40.0F) * Mth.DEG_TO_RAD
-                - Mth.sin(walk * 2.0F) * 0.045F * amount;
+                - Mth.sin(walk * 2.0F - 0.6F) * 0.055F * gait;
         jaw.xRot += 0.08F + breathe * 1.5F + (enraged ? 0.18F : 0.0F);
 
         charFactor = 0.0F;
@@ -438,10 +520,15 @@ public class TiranoModel extends EntityModel<TiranoDePedraEntity> {
                 head.xRot += 0.25F;
                 jaw.xRot += 0.55F;
                 root.y += Mth.abs(Mth.sin(gallop)) * 2.4F;
-                legLeft.xRot += Mth.cos(gallop) * 0.95F;
-                legRight.xRot += Mth.cos(gallop + 0.6F) * 0.95F;
-                shinLeft.xRot += Math.max(0.0F, -Mth.sin(gallop)) * 1.0F;
-                shinRight.xRot += Math.max(0.0F, -Mth.sin(gallop + 0.6F)) * 1.0F;
+                // Corrida da investida usa o mesmo ciclo de passada,
+                // so que maior e mais rapido (substitui o andar)
+                float runCycle = gallop / (2.0F * (float) Math.PI);
+                float runPhase = runCycle - Mth.floor(runCycle);
+                legLeft.xRot = 0; shinLeft.xRot = 0; footLeft.xRot = 0;
+                legRight.xRot = 0; shinRight.xRot = 0; footRight.xRot = 0;
+                animateLeg(legLeft, shinLeft, footLeft, runPhase, 1.45F);
+                animateLeg(legRight, shinRight, footRight,
+                        runPhase < 0.5F ? runPhase + 0.5F : runPhase - 0.5F, 1.45F);
                 tail1.yRot *= 0.3F;
                 tail2.yRot *= 0.3F;
                 tail3.yRot *= 0.3F;

@@ -32,7 +32,7 @@ public class DinoBossMod {
     public static final RegistryObject<EntityType<TiranoDePedraEntity>> TIRANO_DE_PEDRA =
             ENTITIES.register("tirano_de_pedra", () -> EntityType.Builder
                     .of(TiranoDePedraEntity::new, MobCategory.MONSTER)
-                    .sized(2.2F, 3.9F) // hitbox justa, do tamanho do modelo
+                    .sized(2.2F, 4.25F) // hitbox justa; altura acompanha as pernas mais longas da v1.2.0
                     .clientTrackingRange(12)
                     .updateInterval(2)
                     .fireImmune()
